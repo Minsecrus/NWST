@@ -34,3 +34,4 @@
 | [06-hidden-letter.md](./06-hidden-letter.md) | 隐藏结局（`OVERRIDE`）完整正文：2016 年陈屿毕业前夕留给未来大一新生的长信 |
 | [07-easter-eggs-and-education.md](./07-easter-eggs-and-education.md) | 零说教教育价值、通关后《课后知识点速查手册》与 8 大极客/校园彩蛋设计 |
 | [08-references-and-credits.md](./08-references-and-credits.md) | 通关后展示的参考文献、延伸学习链接（Linux 101 / Hackergame / 控制论原典等）与开源社区致谢 |
+| [09-technical-architecture.md](./09-technical-architecture.md) | 高拟真前端与系统级技术实现规范（真虚拟 POSIX Shell & Git、真 WebCrypto/FFT/SVG 测绘算法、7 大站点全量数据指标、本地 RAG + 可选真 LLM 双模架构） |
