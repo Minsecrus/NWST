@@ -10,25 +10,36 @@
 - **对抗“流畅度偏见”与 RAG 时空幻觉**：许清和之所以前期骗过三位高材生，正是因为她接入了 2026 本地大模型生成接口（秒回、温和、话术极其自然），但底层绑定的却是 2014 年冻结的本地 RAG 检索知识库（直接把 2014 年旧照当成“刚在东图四楼拍的照片”发出）——精准科普当代大模型“生成流畅度极高，但检索知识过期或被投毒时会一本正经胡说八道”的核心机理。
 - **拜占庭容错（BFT $N \ge 3f+1$）与三模冗余（TMR）的工程边界**：让玩家亲身经历“4 人群聊中 1 个恶意节点（许清和纯文字附和错值）+ 1 个被扰动节点会导致 `2:2` 平票死锁”，理解为何在存在主动欺骗的拜占庭环境下必须先通过**可验证凭证（带个人学号状态栏的原始网页截图）**剔除无凭证伪票，再对 3 个诚实节点做 **TMR（2/3）多数表决**，并交叉核对一线物理事实（OPAC + 实地查书）。
 
-### 2. 顺手上手的 7 项实用工程常识
-1. **Git 历史不可磨灭性与分支/Tag 检索**：通过翻陈屿的 `revert` 挖出路径，天然记住“提交进 Git 的密钥/密码不能靠后续删除或 `revert` 清除”；通过切换非默认标签 `tag: grad-20160624`（或 `git branch -a`）找到 `.override_letter.asc`，掌握多分支仓库审计习惯。
-2. **文件完整性（SHA-256）**：理解为什么从 `NWLUG` 开源镜像站下载系统 ISO 或审计文档时要做哈希校验。
-3. **标准时间与时区排障（UTC vs `UTC+8`）**：真实服务器与系统日志排查的第一条铁律。
-4. **Slurm HPC 集群入门**：大一就能混熟 `sinfo`、`squeue`、`scontrol show job`，进课题组抢卡直接上手。
-5. **中图法（CLC）图书检索**：理解高校图书馆索书号规律（`O` 数理、`TP` 计算机、`O231` 控制论）与著者号体系。
-6. **Linux 101、隐藏文件（Dotfiles）与 LaTeX 基础**：借开物社 Freeshell 体验常用命令行工具（包括用 `ls -la` 揪出以 `.` 开头的隐藏密文 `.override_letter.asc`），熟悉理工科写实验报告常用的 `.tex` 源码注释规则。
-7. **防钓鱼反诈科普**：在开物社《新生校园网避坑 Wiki》中自然科普“凡是长得像统一认证但域名非官方的登录框一律勿输密码”。
+### 2. 顺手上手的 8 项实用工程常识
+1. **浏览器 `F12` DevTools 全景实战（Web 安全与前端审计第一课）**：在双端原生开放的真 `F12` 控制台中，亲手体验 `Elements`（查 DOM 隐藏属性与 HTML 注释）、`Console`（看系统心跳日志并调用挂载在 `window` 上的调试函数）、`Application`（查 `document.cookie` 中的学号与 A/B/C 实验分组标记）、`Network`（抓包查看自定义 HTTP 响应头 `X-Legacy-Ref`）与 `Sources`（阅读开源未混淆的 SourceMap 模块源码）。
+2. **Git 历史不可磨灭性与分支/Tag 检索**：通过翻陈屿的 `revert` 挖出路径，天然记住“提交进 Git 的密钥/密码不能靠后续删除或 `revert` 清除”；通过切换非默认标签 `tag: grad-20160624`（或 `git branch -a`）找到 `.override_letter.asc`，掌握多分支仓库审计习惯。
+3. **文件完整性（SHA-256）**：理解为什么从 `NWLUG` 开源镜像站下载系统 ISO 或审计文档时要做哈希校验。
+4. **标准时间与时区排障（UTC vs `UTC+8`）**：真实服务器与系统日志排查的第一条铁律。
+5. **Slurm HPC 集群入门**：大一就能混熟 `sinfo`、`squeue`、`scontrol show job`，进课题组抢卡直接上手。
+6. **中图法（CLC）图书检索**：理解高校图书馆索书号规律（`O` 数理、`TP` 计算机、`O231` 控制论）与著者号体系。
+7. **Linux 101、隐藏文件（Dotfiles）与 LaTeX 基础**：借开物社 Freeshell 体验常用命令行工具（包括用 `ls -la` 揪出以 `.` 开头的隐藏密文 `.override_letter.asc`），熟悉理工科写实验报告常用的 `.tex` 源码注释规则。
+8. **防钓鱼反诈科普**：在开物社《新生校园网避坑 Wiki》中自然科普“凡是长得像统一认证但域名非官方的登录框一律勿输密码”。
 
 ### 3. 通关后解锁：《`CS1000A.00` 课后知识点速查手册》
-- 游玩全程不打断沉浸感；通关任意结局后，页面角落解锁一页干净的开发者课后复盘，把玩家不知不觉用过的 **TMR 三模冗余、Git 历史原理、SHA-256、UTC 换算、STFT 音频频谱、中图法、Slurm 命令** 汇总为真正可收藏的大一新生实用速查卡。
+- 游玩全程不打断沉浸感；通关任意结局后，页面角落解锁一页干净的开发者课后复盘，把玩家不知不觉用过的 **浏览器 `F12` 五大面板、TMR 三模冗余与拜占庭容错、Git 历史原理、SHA-256、UTC 换算、STFT 音频频谱、中图法、Slurm 命令** 汇总为真正可收藏的大一新生实用速查卡。
 
 ---
 
 ## 二、8 大校园与极客彩蛋设计
 
-### 1. 真实浏览器 `F12` 开发者工具彩蛋
-- 主角人设本来就是爱按 F12 的新生：当玩家按下真实浏览器的 `F12` 打开 Console 控制台时，控制台会印出 **`NWLUG`（开物开源协会）ASCII 社徽** 与一行伪装心跳日志 `WARN: legacy heartbeat ok (10.4.0.2)`；
-- 在教务课表页面的真实 DOM 源码注释里也埋入一行：`<!-- TODO(jw_migration, 2018-08): 暂勿移除 D04/011400 历史兼容视图 fallback，硬删会导致 legacy_scheduler@10.4.0.2 同步抛错 (ref: cy_ops 2014-11 note) -->`。
+### 1. 原生真浏览器 `F12` 开发者工具五大面板全方位彩蛋（开源不设防）
+主角人设本来就是爱按 `F12` 的新生，且本项目本身即为开源项目，因此 **Web 端与 Tauri 桌面端均 100% 开放真正的原生 Chromium/WebKit `F12` 开发者工具（刻意不防剧透、不做代码混淆）**，五大面板均埋有真家伙：
+- **`Console`（真控制台日志与可调用全局钩子）**：
+  - 打开即印出带配色的 **`NWLUG`（开物开源协会）ASCII 社徽** 与伪装心跳日志 `WARN [legacy_scheduler]: upstream heartbeat ok (10.4.0.2:4102)`；
+  - 在全局 `window` 对象上真实挂载可交互调试函数（如 `window.b4_debug()`、`window.nwlug_easter_egg()`、`window.__legacy_scheduler.status()`），玩家在真 Console 里亲手敲这些函数名回车，控制台会直接打印出隐藏诊断表与学长吐槽！
+- **`Elements`（真 DOM 属性与源码注释）**：
+  - 教务课表中 `CS1000A.00` 对应的 `<tr data-legacy-ref="011400" data-dept="D04" data-upstream="10.4.0.2">` 节点旁，直接挂载真实 HTML 注释：`<!-- TODO(jw_migration, 2018-08): 暂勿移除 D04/011400 历史兼容视图 fallback，硬删会导致 legacy_scheduler@10.4.0.2 同步抛错 (ref: cy_ops 2014-11 note) -->`。
+- **`Application`（真 Cookie 与 Storage 实验分组暴露）**：
+  - 页面启动即向浏览器真实 `document.cookie` 写入 `nwst_uid=PB26110204; b4_filter_group=A; b4_telemetry_proxy=10.4.0.2`——细心的极客玩家在第一幕点开 `Application -> Cookies`，就能提前发现自己被标记为 **`b4_filter_group=A`**（对照组 A）！
+- **`Network`（真网络抓包与自定义 HTTP 响应头）**：
+  - 点击退课或加载中区 `B4` 遥测数据时，通过 `fetch` / `Service Worker` 发送真实同源请求，在 `Network` 面板点开对应的请求报文，可在 `Response Headers` 中直接抓到 `X-Legacy-Course: 011400`、`X-Upstream-Node: 10.4.0.2:4102` 与 `X-B4-Noise-Profile: Group-A`。
+- **`Sources`（故意保留 SourceMap 与可读源码注释）**：
+  - 生产构建故意开启 `sourcemap: true` 并保留清晰的模块命名（如 `src/legacy/b4_ab_filter.ts`、`src/legacy/agent0_rag_corpus.ts`）；玩家如果像打 CTF Web 题一样直接去 `Sources` 翻源码，不仅不会撞上丑陋的混淆代码，还会在源码注释里读到陈屿和开发组留给“源码考古党”的专属贺电。
 
 ### 2. 回收留信 P.S.：真的可以敲 `make`
 - 呼应 [06-hidden-letter.md](./06-hidden-letter.md) 末尾的 P.S.：在开物社 Freeshell 网页终端（`shell.lug.nwst.edu.cn`）中切入陈屿当年的 `CS1002A` 实验仓库敲下 `make`，终端会模拟真实编译过程——先冒出几条新版 `gcc` 对 2014 年旧 C 语法的 `warning`（但依然 0 error 通过），并通过 `Makefile` 里的动态编译宏 **`-DCLASS_YEAR=$(shell date +%Y)`** 在编译期现场读取当前系统年份，最终输出一片 ASCII 梧桐叶与一行动态拼接的 **`Hello, Class of <当前年份>.`**（零时空穿帮，且极客味拉满）。

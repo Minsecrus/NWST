@@ -4,11 +4,18 @@
 
 ---
 
-## 一、总体架构：纯前端静态部署 + 浏览器内真内核
+## 一、总体架构：一套代码，Web 在线版 + Tauri 桌面端双端构建
 
-- **部署形态**：100% 纯前端单页应用（Static SPA，如 TypeScript + React/Vue + Vite），零后端服务器依赖，可直接静态托管于 GitHub Pages / Cloudflare Pages；
-- **持久化与多周目**：玩家进度、终端对虚拟文件系统的修改、剪贴板抽屉、茶馆回帖及校聊历史统一持久化至浏览器 `IndexedDB` + `localStorage`，支持 `[导出存档 JSON]` 与 `[重置新生开学状态]`；
-- **真实浏览器 `F12` 联动**：启动时向真实浏览器 `window.console` 输出 `NWLUG` ASCII 社徽与 `10.4.0.2` 心跳告警，并在教务课表真实 DOM 树中注入 `<!-- TODO(jw_migration, 2018-08): ... -->` 源码注释。
+项目采用 **“一套前端核心代码（TypeScript 5 + React 19 + Vite 6）+ 薄平台抽象层（`PlatformAdapter`）”** 的双端架构，同时产出 **Web 在线即玩版** 与 **Tauri 2.0 原生桌面独立版**（Windows / macOS / Linux，安装包仅 ~6 MB）：
+
+| 核心维度 | **Tauri 2.0 桌面客户端**（沉浸主力版） | **Web 在线免安装版**（零门槛传播版） |
+| :--- | :--- | :--- |
+| **窗口形态与防套娃** | **原生无边框窗口（Frameless Window）**：打开即独立的“南梧校园浏览器”桌面窗口，彻底消除“真浏览器套假浏览器”的双层地址栏/标签栏违和感。 | 浏览器全屏单页应用（SPA），可直接静态托管于 GitHub Pages / Cloudflare Pages，点开链接 0 秒即玩。 |
+| **快捷键与原生真 `F12`** | **接管标签快捷键 + 开放真 Chromium/WebKit `F12`**：`Ctrl+T/W/L` 操控游戏内标签页；而按下 **`F12` 直接呼出 Tauri 底层 WebView 原生浏览器 DevTools 控制台**（开启 Tauri `devtools` 特性），与网页版拥有 100% 一致的真 `Console`、`Elements`、`Network`、`Sources`、`Application` 极客调试体验。 | 原生支持浏览器真 `F12` 开发者工具；与桌面端共享同一套 `window` 全局调试对象、真实 DOM 注释、真实 Network 报文与真实 Cookie/Storage 写入。 |
+| **源码透明与 `F12` 奖励机制** | **刻意不防剧透、不做恶意代码混淆**：构建时保留清晰的 SourceMap、可读模块结构与开发者注释；玩家若通过真 `F12` 的 `Console`、`Sources`、`Network` 或 `Application` 提前扒出底层机制或隐藏彩蛋，视为对硬核极客能力的正向奖励。 | 与桌面端完全一致（鼓励玩家把真 `F12` 当作核心考古工具，除了第四幕原本就是PGP密文题目的 `.override_letter.asc` 外，前端代码与状态结构完全透明可查）。 |
+| **VFS（虚拟文件系统）** | **原生沙盒目录映射**：VFS 与 `.git` 对象树直接落盘于本地存档沙盒目录，支持大体积 `.wav` / `.pdf` 原生二进制流读写与内置下载夹拖拽。 | **`OPFS`（Origin Private File System，源私有文件系统）**：调用浏览器原生二进制沙盒硬盘配额（GB 级），替代脆弱的 5MB `localStorage`。 |
+| **状态与浏览记录存储** | **原生 SQLite 多档位存档（`save_slot_N.sqlite`）**：完整持久化浏览历史、各站点 Session/Cookie、校聊消息、茶馆回帖与剪贴板抽屉，支持多档位存读档与按幕次随时回滚。 | **`wa-sqlite`（WASM SQLite on OPFS）+ `IndexedDB`**：在浏览器端运行同构 SQLite 表结构，支持 `[导出存档 JSON/DB]` 与 `[重置开学状态]`。 |
+| **桌面通知与本地 LLM** | 校聊收到队友消息支持**任务栏图标闪烁与桌面气泡通知**；直连本地 Ollama（`http://localhost:11434`）**零 CORS 跨域阻碍**。 | 页内音效与角标提醒；默认走内置 BM25 本地 RAG 引擎（亦支持配置允许跨域的本地/远程 API 端点）。 |
 
 ---
 
@@ -22,6 +29,13 @@
    - 校聊小窗含 `2026 级新生广场群`、`4102 退课群 (2→4)` 及 3 个独立私聊窗，支持**“待发送引用胶囊（查到后才解锁）+ 自由手敲关键词（宽松正则匹配）”**双轨输入，附带真实打字延迟（`对方正在输入...`）与账单大图灯箱预览。
 3. **A/B/C 学号差分遥测网关中间件**
    - 前端内置虚拟 `10.4.0.2` 遥测网关拦截器（Interceptor）：凡涉及中区 `B4` 的 4 项受控数据（光纤端口、排风亭实时功耗、2009 图纸图层标注、2014 停电公告日期），均按请求上下文的学号 Cookie（陆行舟 `PB26110204` / 周明彻 `PB26020118` / 沈念 `PB26010073`）动态渲染对应差分视图。
+4. **原生真 `F12` 开发者工具五大面板埋点规范（开源透明 · 刻意不防剧透）**
+   - 本项目本身即为开源项目，因此 **Web 在线版与 Tauri 2.0 桌面端（开启 `devtools` 特性并绑定 `F12` 调用 `webview.open_devtools()`）均 100% 呼出真正的原生 Chromium/WebKit DevTools**，且构建时开启 `build.sourcemap = true`、关闭变量名混淆（`minify: false` 或保留标识符）：
+     - **`Console` 面板**：输出带 CSS 样式的 `NWLUG` ASCII 社徽与 `10.4.0.2:4102` 伪装心跳日志；同时在 `window` 上挂载真实的调试对象与函数（`window.b4_debug()`、`window.__legacy_scheduler`、`window.nwlug_help()`），支持玩家直接在真 Console 中交互调用；
+     - **`Elements` 面板**：在教务课表 `CS1000A.00` 的真实 DOM 节点上挂载 `data-legacy-ref="011400"`、`data-dept="D04"`、`data-upstream="10.4.0.2"` 属性，并通过原生 `document.createComment()` 插入真实 HTML 注释节点 `<!-- TODO(jw_migration, 2018-08): ... -->`；
+     - **`Application` 面板**：向浏览器真实 `document.cookie` 与 `localStorage` 写入 `nwst_uid=PB26110204; b4_filter_group=A; b4_telemetry_proxy=10.4.0.2`，让检查 Storage/Cookies 的玩家能直接发现自己处于 `Group A` 滤波分组；
+     - **`Network` 面板**：通过 `Service Worker`（或真实同源 JSON/API 请求）在退课报错与 `B4` 遥测请求中注入自定义 HTTP 响应头 `X-Legacy-Course: 011400`、`X-Upstream-Node: 10.4.0.2:4102`、`X-B4-Noise-Profile: Group-A`；
+     - **`Sources` 面板**：保留清晰可读的 TypeScript 源码映射（如 `src/legacy/b4_ab_filter.ts`）与面向“源码考古玩家”的彩蛋注释，将按 `F12` 审计源码作为官方鼓励的硬核玩法之一。
 
 ---
 
@@ -93,3 +107,75 @@
 2. **极客增强模式（BYOK：可选挂载本地 Ollama 或自定义 OpenAI 兼容 API）**
    - 在 `llm.nwst.edu.cn` 右上角提供低调的 **`[⚙️ 引擎设置：挂载本地 Ollama / 自定义 API Key]`** 弹窗；
    - 若玩家本地运行了 Ollama（如 `http://localhost:11434`）或填入自有 API Key，前端自动将上述本地 RAG 检索结果与南梧科大世界观 System Prompt 注入真实大模型，实现 100% 自由流式对话，同时由前端后置拦截器保证谜题彩蛋与权限红线不脱轨。
+
+---
+
+## 七、拍板技术栈选型与工程目录结构
+
+### 1. 技术栈全景选型表
+
+| 架构分层 | 锁定技术选型 | 核心职责与选型理由 |
+| :--- | :--- | :--- |
+| **1. 核心框架与构建** | **TypeScript 5 + Vite 6 + React 19** | 开启 `build.sourcemap: true` 且保留可读模块/变量名，使玩家在真 `F12 -> Sources` 下可直接审阅未混淆的 TypeScript 源码与注释。 |
+| **2. 桌面双端外壳** | **Tauri 2.0 (Rust)**<br>(`plugin-fs` / `plugin-sql` / `plugin-notification`) | 安装包仅 ~6 MB；`decorations: false` 实现原生无边框“南梧专用浏览器”窗口；开启 `devtools` feature 使 `F12` 直接呼出原生 Chromium/WebKit DevTools；免 CORS 直连本地 Ollama。 |
+| **3. 多站点样式与跨年代字体** | **Tailwind CSS v4 + CSS Variables + `lucide-react`**<br>**主力打包字体：`Inter` + `思源黑体 (Source Han Sans SC)` + `Maple Mono`**<br>**年代回落字体：系统内置 `SimSun (宋体)` / `NSimSun (新宋体)` / `FangSong (仿宋)` / `Tahoma` + 25KB 手写铅笔子集** | 用“主力现代打包字体 + 0 字节系统内置老字体”拉开 1965 老书、2014 地下工业机柜、2018 死板官僚教务系统与 2026 极客社团的跨年代纵深感（详见下方字体时间轴表）。 |
+| **4. 全局状态机** | **Zustand** | 极简响应式 Store，并同步挂载至 `window.__nwst_store` 与 `window.b4_debug()`，直接支撑玩家在真 `F12 -> Console` 中交互审查。 |
+| **5. 虚拟文件系统 (VFS)** | **`@zenfs/core` + `@zenfs/dom`** | 提供标准 Node `fs` 兼容 POSIX 文件系统（含权限位、以 `.` 开头的 Dotfiles 隐藏文件）；Web 端挂载至浏览器 **`OPFS`（源私有二进制文件系统）**，Tauri 端映射至本地存档沙盒目录。 |
+| **6. 真 Git 版本库引擎** | **`isomorphic-git`** | 直接运行于 `@zenfs/core` VFS 之上；终端 `git log / diff / blame / checkout grad-20160624` 与 CourseGit 网页端读取同一个真 `.git` 对象库。 |
+| **7. 真终端渲染与 Shell** | **`@xterm/xterm` (`xterm.js` v5) + `shell-quote` + 自研 POSIX 命令分发器** | 100% 真 VT100 终端手感，原生支持管道 `|`、重定向 `>` / `>>`、通配符 `*`、环境变量、命令历史 `↑/↓` 与 `Tab` 路径补全。 |
+| **8. 结构化存档数据库** | **Web 端：`wa-sqlite` (WASM SQLite on OPFS) / `Dexie.js`**<br>**Tauri 端：`@tauri-apps/plugin-sql` (SQLite)** | 持久化浏览历史、各站点 Session/Cookie、校聊消息、茶馆回帖与剪贴板抽屉，支持多档位存读档与按幕回滚。 |
+| **9. 密码学与 PGP** | **原生 `Web Crypto API` (`crypto.subtle`) + `openpgp.js`** | `sha256sum` 调用浏览器原生硬件加速 SHA-256；`.override_letter.asc` 采用 `openpgp.js` 执行标准 `-----BEGIN PGP MESSAGE-----` 公私钥真解密。 |
+| **10. 音频频谱仪 (STFT)** | **原生 `Web Audio API` + `fft.js` (4KB) + HTML5 `Canvas 2D`** | 播放含 `15–18 kHz` 高频水印的真实 `.wav` 录音，并在前端运行真快速傅里叶变换（FFT）实时绘制时频瀑布图。 |
+| **11. 矢量叠图与工业图表** | **分层 `SVG` + `react-zoom-pan-pinch`（三代地图）**<br>**`uPlot`（能耗监控时序折线图，45KB）** | 三代总平图支持无级缩放、透明度叠加与路径损耗公式动态画圆求交；`uPlot` 呈现硬核工业级电力曲线（`0.4 kW → 2.1 kW` 与 `15.0 kW` 告警红线）。 |
+| **12. 代码高亮与 Diff** | **`Shiki` + `diff` (`jsdiff`)** | 在 `git.lug.nwst.edu.cn` 网页端渲染 `.tex`、`Makefile`、C 代码语法高亮，并由真 Git Commit 实时计算红绿 Unified / Split Diff 视图。 |
+| **13. 真 `F12` Network 抓包** | **`Service Worker` 同源请求拦截器** | 拦截 `/api/jw/drop`、`/api/b4/telemetry` 等 `fetch` 请求，使真 `F12 -> Network` 面板可见真实 HTTP 502 报文与 `X-Legacy-Course: 011400` 响应头。 |
+| **14. 校内大模型 (`llm`)** | **`MiniSearch` (7KB BM25 检索) + `Intl.Segmenter` 中文分词 + 可选 `Ollama` / OpenAI 客户端** | 纯前端实现中文分词 + BM25 校内知识切片检索（展示 `Retrieval Chunks`），并支持一键挂载本地 `http://localhost:11434`。 |
+
+### 2. 跨年代字体时间轴规范（6 组 CSS 字体令牌 · 零体积膨胀）
+
+“字体即高校内网的年轮”。为避免所有年代的系统看起来像同一套现代 UI，同时防止打包多套完整中文字体导致几十 MB 体积膨胀，全站采用 **“1 套主力现代打包字体（`Inter` + `思源黑体` + `Maple Mono`）+ 3 组操作系统内置 0 体积经典老字体 + 1 个 25KB 铅笔手写子集字体”** 的 6 层字体令牌体系：
+
+| CSS 字体令牌 | 字体栈定义 (`font-family`) | 额外打包体积 | 对应年代切片与适用站点 / 场景 |
+| :--- | :--- | :--- | :--- |
+| **`--font-modern-sans`** | `'Inter', 'Source Han Sans SC', 'Noto Sans SC', sans-serif` | 主力打包 | **2026 现代校园层**：模拟浏览器外壳、右下角**校聊**、南梧茶馆（`teahouse`）、评课驿站（`rate`）、蓝鲸教学网（`learn`）、校内大模型（`llm`）、算力门户（`next.108`）。 |
+| **`--font-modern-mono`** | `'Maple Mono', 'JetBrains Mono', monospace` | 主力打包 | **2026 极客开源层**：开物社官网（`lug`）、CourseGit 代码与 Diff 视图（`git.lug`）、开物工具箱（`tools.lug`）、**Freeshell 现代网页沙盒终端（`shell.lug`）** 及全站现役学号/课号/IP 标签。 |
+| **`--font-legacy-admin`** | `'Tahoma', 'Verdana', 'SimSun', 'NSimSun', serif` *(配合 `12px` 字号与 `1px` 细线表格)* | **0 KB (系统内置)** | **2010–2018 官僚政务/后勤层**：**综合教务系统（`jw.nwst.edu.cn`）**、**图书馆老 OPAC 检索表（`lib`）**、**总务处节约型校园能耗监控老后台（`campus`）**——用 `12px 宋体 + Tahoma` 一秒唤醒国内大学生对老派正方教务系统的真实记忆。 |
+| **`--font-legacy-term`** | `'Consolas', 'Courier New', 'Fixedsys', 'NSimSun', monospace` *(或 `Maple Mono` 关闭连字 + CRT 微扫描线)* | **0 KB (系统内置)** | **2006–2014 地下封存工业终端层**：阶段三连入的 **`10.4.0.2` 老管理台**、阶段四 **`4102` 实时主控终端**及教务退课报错的 `legacy_scheduler` 原始堆栈——与 2026 Freeshell 的圆润 `Maple Mono` 形成冷硬点阵代差。 |
+| **`--font-archive-doc`** | `'FangSong', 'STFangsong', 'SimSun', serif` *(标题配 `'SimHei', 'STZhongsong'`)* | **0 KB (系统内置)** | **2014 校内红头公文与封存档案层**：`10.4.0.2` 档案库中的《D04 实验室紧急封存令》《11·15 清场报告》《Project-04 实验规程》PDF 视图（标准行政公文仿宋正文 + 红色矢量公章）及 1965 版《控制论导论》老铅字印刷正文。 |
+| **`--font-handwriting`** | `'ChenYuPencilSubset', 'KaiTi', cursive` *(通过 `pyftsubset` 仅提取批注用到的 ~50 个字符)* | **~25 KB (子集化)** | **手写批注与签字层**：1965 版《控制论导论》第 19 页陈屿留下的铅笔批注、封底纸质借书期限卡借阅人签名、以及封存令上林知远教授的钢笔签字。 |
+
+### 3. 推荐工程目录结构
+
+```text
+nwst/
+├── docs/                          # 01–09 设定集与技术规范文档
+├── src-tauri/                     # Tauri 2.0 Rust 桌面外壳配置（开启 devtools & frameless）
+├── public/
+│   ├── sw-legacy-gateway.js       # Service Worker：为真 F12 Network 面板注入 X-Legacy-* 响应头
+│   └── assets/
+│       ├── audio/4102_noise.wav   # 嵌入 15–18kHz IFFT 频谱水印的真实音频
+│       ├── maps/                  # 2001 / 2009 / 2025 三代分层 SVG 矢量总平图
+│       └── vfs-seed/              # 初始 VFS 镜像（含 cs1002a-lab 真 .git 对象库与 10.4.0.2 封存档案）
+└── src/
+    ├── adapter/                   # PlatformAdapter：统一封装 Web (OPFS/IndexedDB) 与 Tauri (Native FS/SQL)
+    ├── shell-ui/                  # 模拟浏览器外壳（多标签栏、地址栏、剪贴板抽屉、右下角校聊小窗）
+    ├── legacy/                    # 故意保留清晰 SourceMap 供真 F12 Sources 考古的核心模块
+    │   ├── b4_ab_filter.ts        # A/B/C 学号差分扰动中间件与 document.cookie 注入
+    │   ├── f12_console_hooks.ts   # NWLUG ASCII 社徽日志与 window.b4_debug() 全局调试钩子
+    │   └── agent0_rag_corpus.ts   # 许清和 (Agent-0) 2014 冻结语料库与陈屿反图灵后门校验器
+    ├── kernel/                    # 浏览器内真内核
+    │   ├── vfs.ts                 # @zenfs/core POSIX 虚拟文件系统初始化与挂载
+    │   ├── git-engine.ts          # isomorphic-git 封装（供终端与 CourseGit 网页共用）
+    │   ├── posix-shell.ts         # AST 管道解析器与 25+ 内置命令（ls -la / grep / make / sha256sum / scontrol）
+    │   ├── crypto-pgp.ts          # Web Crypto SHA-256 与 openpgp.js .override_letter.asc 真解密
+    │   └── dsp-spectrogram.ts     # Web Audio API + fft.js 实时 STFT 声谱瀑布图渲染
+    ├── sites/                     # 7 大校园子站点视图组件
+    │   ├── jw/                    # jw.nwst.edu.cn 综合教务系统
+    │   ├── teahouse/              # teahouse.nwst.edu.cn 南梧茶馆 BBS（含微尘校史专栏）
+    │   ├── rate/                  # rate.nwst.edu.cn 评课驿站
+    │   ├── learn/                 # learn.nwst.edu.cn 蓝鲸教学网
+    │   ├── lug/                   # lug / git.lug / shell.lug / tools.lug / mirrors.lug 开物社生态
+    │   ├── campus-lib/            # lib (OPAC) & campus (三代 SVG 叠图 + uPlot 能耗监控)
+    │   └── nic-hpc/               # nic (网信态势与 10.4.0.2 跳板) & next.108 (Slurm) & llm (BM25 + Ollama)
+    └── data/                      # 全量校园背景生态数据（40+ 课程、50+ 帖子、100+ OPAC 书目、30+ Slurm 作业）
+```
