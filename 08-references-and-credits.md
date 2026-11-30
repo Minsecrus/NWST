@@ -30,8 +30,8 @@
 ## 二、课程与经典学术参考文献（按大学实验报告格式编排）
 
 ### 1. 控制论原典（对应东图 `O231` 书架与 `Project-04` 思想内核）
-- **[1]** W. Ross Ashby, *An Introduction to Cybernetics*, Chapman & Hall, London, 1956.
-  - *对应设定*：本作馆藏索书号 **`O231 / A84 / 2011`** 的直接学术原型，系统探讨信息、反馈、调节与必要多样性定律（Law of Requisite Variety）。
+- **[1]** W. Ross Ashby, *An Introduction to Cybernetics*, Chapman & Hall, London, 1956（中译本：艾什比 著，张祖同 等译，《控制论导论》，科学出版社，1965）.
+  - *对应设定*：本作馆藏索书号 **`O231 / A84 / 1965`** 的直接学术原型，系统探讨信息、反馈、调节与必要多样性定律（Law of Requisite Variety），其 1965 年版老书质感也与书后纸质借书期限卡及 2021 年转入地下密集书库的设定完全吻合。
 - **[2]** Norbert Wiener, *Cybernetics: or Control and Communication in the Animal and the Machine*, MIT Press, 1948.
   - *对应设定*：控制论奠基作，探讨反馈回路、信息熵以及人机系统中的控制边界。
 
@@ -48,7 +48,7 @@
 - **[6]** 《中国图书馆分类法（第五版）》类目简表（`O` 数理科学与化学、`O231` 控制论、`TP3` 计算技术、计算机技术）。
 - **[7]** NIST FIPS PUB 180-4, *Secure Hash Standard (SHS)*（SHA-256 哈希完整性校验原理）。
 - **[8]** IETF RFC 2324 (*Hyper Text Coffee Pot Control Protocol*, `HTTP 418 I'm a teapot`) & RFC 9110 (*HTTP Semantics*, 含 `HTTP 451`).
-- **[9]** 三模冗余表决（Triple Modular Redundancy, TMR）与拜占庭容错基础概念（对应本作 A/B/C 三真人多数派消噪机制）。
+- **[9]** 三模冗余表决（Triple Modular Redundancy, TMR）与拜占庭将军问题（Lamport, Shostak, Pease, *The Byzantine Generals Problem*, 1982，$N \ge 3f+1$ 容错下界：对应本作第 2 幕为何 4 人群聊中 1 个恶意节点 + 1 个扰动节点会导致 `2:2` 平票，必须先凭带学号水印的网页原图剔除无凭证伪票，再对 3 个诚实节点执行 TMR 2/3 多数表决）。
 
 ---
 
