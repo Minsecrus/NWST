@@ -30,7 +30,7 @@
 | [02-organizations-and-sites.md](./02-organizations-and-sites.md) | `*.nwst.edu.cn` 子域名规划、官方机构与学生社团（`NWLUG` 等）职责切分、真实权限边界与浏览器外壳设计 |
 | [03-characters.md](./03-characters.md) | 2026 级“4102 退课群”4 名新生完整档案（含主角与 `Agent-0` 5 大冷硬破绽）及 2014 年两位历史人物 |
 | [04-storyline-and-endings.md](./04-storyline-and-endings.md) | 四幕主线脉络、玩家动机递进、2014 封存事故与 2026 算力唤醒闭环、三结局设计 |
-| [05-puzzle-chain.md](./05-puzzle-chain.md) | 完整 Mermaid 谜题依赖总图、7 大解谜环 + 真实化核验节点、A/B/C 三模冗余滤波表与核心参数表 |
+| [05-puzzle-chain.md](./05-puzzle-chain.md) | 完整 Mermaid 谜题依赖总图、7 大解谜环、A/B/C 三模冗余滤波表、前端线索捕获判定与无感引导状态机规范、核心常量表 |
 | [06-hidden-letter.md](./06-hidden-letter.md) | 隐藏结局（`OVERRIDE`）完整正文：2016 年陈屿毕业前夕留给未来大一新生的长信 |
 | [07-easter-eggs-and-education.md](./07-easter-eggs-and-education.md) | 零说教教育价值、通关后《课后知识点速查手册》与 8 大极客/校园彩蛋设计 |
 | [08-references-and-credits.md](./08-references-and-credits.md) | 通关后展示的参考文献、延伸学习链接（Linux 101 / Hackergame / 控制论原典等）与开源社区致谢 |
