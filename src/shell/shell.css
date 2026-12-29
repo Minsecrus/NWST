@@ -66,6 +66,18 @@
 @keyframes flash { from { opacity: .75 } to { opacity: 0 } }
 @media (prefers-reduced-motion: reduce) { .flash { animation-duration: 1ms } }
 
+/* Windows 桌面版的窗口按钮，尺寸照系统的来 */
+.sysbar > * { pointer-events: none; }
+.winbtn { flex: none; align-self: flex-start; display: flex; }
+.winbtn button { width: 46px; height: 42px; border: 0; padding: 0; background: none; color: inherit; display: grid; place-items: center; }
+.winbtn button:hover { background: #0000001a; }
+.winbtn button:last-child:hover { background: #c42b1c; color: #fff; }
+.start.framed { position: relative; padding-top: 38px; }
+.start-bar { position: absolute; inset: 0 0 auto; height: 38px; display: flex; justify-content: flex-end; }
+.start-bar .winbtn button { height: 38px; }
+.start-bar .winbtn button:hover { background: #ffffff1f; }
+.start-bar .winbtn button:last-child:hover { background: #c42b1c; }
+
 /* 开始页就是一张课表，周四晚上多出来一格 */
 .start { height: 100%; display: grid; grid-template: 44px repeat(5, 1fr) / repeat(7, 1fr); background: #16211c; color: #e8efeb; }
 .start-day { grid-row: 1; display: grid; place-items: center; font-size: 14px; color: #8b9d94; }

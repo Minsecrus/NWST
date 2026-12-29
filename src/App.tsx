@@ -3,6 +3,7 @@ import { startRunner } from './kernel/runner'
 import { useGame, game } from './kernel/store'
 import { COURSE } from './kernel/facts'
 import { Browser } from './shell/Browser'
+import { desktop, drag, framed, WindowButtons } from './shell/frame'
 import { begin, startStory } from './story/story'
 import './shell/shell.css'
 
@@ -24,7 +25,8 @@ function Start({ onEnter }: { onEnter(): void }) {
     onEnter()
   }
   return (
-    <div className="start">
+    <div className={framed ? 'start framed' : 'start'}>
+      {framed && <div className="start-bar" {...drag}><WindowButtons /></div>}
       {['周一', '周二', '周三', '周四', '周五', '周六', '周日'].map((d, i) => (
         <span key={d} className="start-day" style={{ gridColumn: i + 1 }}>{d}</span>
       ))}
@@ -51,7 +53,7 @@ function Start({ onEnter }: { onEnter(): void }) {
             <button onClick={fresh}>开始</button>
           )}
         </div>
-        <p>学校、人物和事件均为虚构，请用电脑浏览器游玩。</p>
+        <p>学校、人物和事件均为虚构{desktop ? '' : '，请用电脑浏览器游玩'}。</p>
       </div>
     </div>
   )

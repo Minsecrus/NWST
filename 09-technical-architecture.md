@@ -4,7 +4,7 @@
 
 ## 一、形态
 
-单页网页应用，TypeScript + React 19 + Vite，构建产物是纯静态文件，没有后端。面向桌面浏览器，开始页会说明这一点。
+单页网页应用，TypeScript + React 19 + Vite，构建产物是纯静态文件，没有后端。同一份产物有两种用法：放到网上用电脑浏览器打开，或者由 Tauri 2 包成 Windows 桌面程序。
 
 ```powershell
 npm install
@@ -15,11 +15,26 @@ npm run dev
 | :--- | :--- |
 | `npm run dev` | 开发服务器，端口 5178 |
 | `npm run build` | 加密封存档案、类型检查、打包到 `dist/` |
+| `npm run desktop` | 用桌面窗口打开开发版 |
+| `npm run desktop:build` | 打包桌面程序和安装包，需要 Rust 1.96 以上 |
 | `npm test` | shell、Git 引擎与剧情主链的自动测试 |
 | `npm run repos` | 从 `repos/` 重新生成 CourseGit 的对象库 |
 | `npm run seal` | 从 `sealed/` 重新加密 `10.4.0.2` 上的档案 |
 
-早期方案里的 Tauri 桌面端、SQLite 存档、挂载外部大模型没有做：它们不影响从头玩到尾，等网页版经过真实玩家检验后再说。
+推送到 `main` 后，`.github/workflows/pages.yml` 先测试和构建，都通过才更新 [GitHub Pages](https://minsecrus.github.io/NWST/)。
+
+### 桌面版
+
+壳在 `src-tauri/`，只有一个 `main.rs`，剧情和页面与网页版完全相同。只有这几处不同：
+
+- **没有系统标题栏**：游戏里的标签栏就是标题栏，右端是窗口按钮，空白处可以拖动（`shell/frame.tsx`）。
+- **线索响应头**由程序在返回本地文件时加上，不需要 Service Worker。
+- **正式版保留 `F12`**，那是玩法的一部分。
+- 课后页的外部链接用系统浏览器打开；同时只能开一个窗口，免得两边抢写存档。
+
+存档在桌面版自己的数据目录里，和网页版不互通，用菜单里的导出、导入搬过去。
+
+早期方案里的 SQLite 存档和挂载外部大模型没有做：一份 JSON 够用，也不影响从头玩到尾。
 
 ## 二、模拟浏览器
 
@@ -56,7 +71,7 @@ npm run dev
 - **Application**：打开《实验 0》后写入 `nwst_uid` 与 `d04_lab_slot` 两个 Cookie。
 - **Sources**：构建保留 source map。封存档案的正文是加密的，但剧情对白就写在 `story/` 里，想保留悬念就别翻。
 
-响应头由 `public/_headers` 下发，适用于 Cloudflare Pages。GitHub Pages 不支持自定义响应头，只在 `*.github.io` 上由 Service Worker 补注，首次打开可能看不到；响应体和 DOM 里的线索不受影响。
+响应头由 `public/_headers` 下发，适用于 Cloudflare Pages。GitHub Pages 不支持自定义响应头，只在 `*.github.io` 上由 Service Worker 补注（桌面版由程序自己加），首次打开可能看不到；响应体和 DOM 里的线索不受影响。
 
 ## 六、界面
 
@@ -90,4 +105,5 @@ repos/           CourseGit 仓库的源内容
 sealed/          封存档案的明文（只在构建时使用，含剧透）
 scripts/         生成脚本
 public/          静态接口、响应头规则、Service Worker
+src-tauri/       Windows 桌面版的壳
 ```

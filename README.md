@@ -6,6 +6,8 @@
 
 在线玩：https://minsecrus.github.io/NWST/ （请用电脑浏览器）
 
+Windows 桌面版：在 [Releases](https://github.com/Minsecrus/NWST/releases/latest) 下载安装包或免安装版。
+
 在本地运行：
 
 需要 Node.js 20.19 以上和一台电脑（不支持手机）。
@@ -18,7 +20,7 @@ npm install
 npm run dev
 ```
 
-然后打开 http://localhost:5178 。进度自动存在浏览器里，右上角菜单可以导出、导入存档或重新开始。不知道下一步做什么时，在校聊里直接问队友。
+然后打开 http://localhost:5178 。想要桌面程序就运行 `npm run desktop:build`（另需 Rust 1.96 以上），安装包在 `src-tauri/target/release/bundle/nsis/`。进度自动存在浏览器里，右上角菜单可以导出、导入存档或重新开始。不知道下一步做什么时，在校聊里直接问队友。
 
 01–07 是设计文档，**含全部剧透**；游戏实际怎么实现以 [09](./09-technical-architecture.md) 和 [src/README.md](./src/README.md) 为准。
 

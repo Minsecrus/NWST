@@ -1,0 +1,25 @@
+[package]
+name = "nwst"
+version = "1.0.0"
+description = "CS1000A.00"
+edition = "2021"
+rust-version = "1.96"
+# 依赖只选得动这个 Rust 版本的
+resolver = "3"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+# devtools：正式版也能按 F12，那是玩法的一部分
+tauri = { version = "2", features = ["devtools"] }
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+tauri-plugin-window-state = "2"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true

@@ -10,6 +10,7 @@ import * as Icon from '@/ui/icons'
 import { Drawer } from './Drawer'
 import { Page } from './Page'
 import { ChatPanel } from './chat/ChatPanel'
+import { drag, WindowButtons } from './frame'
 
 function Tabs() {
   const tabs = useGame((s) => s.tabs)
@@ -17,8 +18,8 @@ function Tabs() {
   const clock = useGame((s) => s.clock)
   const net = useGame((s) => s.net)
   return (
-    <div className="tabs">
-      <div className="tabs-strip" role="tablist">
+    <div className="tabs" {...drag}>
+      <div className="tabs-strip" role="tablist" {...drag}>
         {tabs.map((t) => (
           <div key={t.id} className="tab" role="tab" aria-selected={t.id === active} onMouseDown={(e) => (e.button === 1 ? game().closeTab(t.id) : game().activate(t.id))}>
             <Logo host={parseUrl(curUrl(t)).host} />
@@ -32,7 +33,7 @@ function Tabs() {
           <Icon.Plus />
         </button>
       </div>
-      <div className="sysbar">
+      <div className="sysbar" {...drag}>
         {net === 'lab' ? (
           <>
             <Icon.Cable />
@@ -43,6 +44,7 @@ function Tabs() {
         )}
         <time>{clockText(clock)}</time>
       </div>
+      <WindowButtons />
     </div>
   )
 }

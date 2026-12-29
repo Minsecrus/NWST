@@ -19,5 +19,5 @@ export default defineConfig({
   plugins: [react(), clueHeaders],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
   build: { sourcemap: true, target: 'es2022' },
-  server: { port: 5178, strictPort: true },
+  server: { port: 5178, strictPort: true, watch: { ignored: ['**/src-tauri/**'] } },
 })

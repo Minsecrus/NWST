@@ -11,12 +11,15 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "seal": "node scripts/seal.mjs",
-    "repos": "node scripts/build-repos.mjs"
+    "repos": "node scripts/build-repos.mjs",
+    "desktop": "tauri dev",
+    "desktop:build": "tauri build"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^6.0.1",
     "@fontsource-variable/noto-sans-sc": "^6.0.0",
     "@fontsource/maple-mono": "^6.0.1",
+    "@tauri-apps/api": "^2.13.0",
     "diff": "^10.0.1",
     "openpgp": "^6.4.0",
     "react": "^19.3.1",
@@ -24,6 +27,7 @@
     "zustand": "^5.1.1"
   },
   "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1",
     "@types/diff": "^7.0.2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.4",

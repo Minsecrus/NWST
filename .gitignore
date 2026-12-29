@@ -3,6 +3,8 @@ node_modules/
 .pnpm-store/
 
 # Build outputs
+src-tauri/target/
+src-tauri/gen/
 dist/
 dist-ssr/
 build/
