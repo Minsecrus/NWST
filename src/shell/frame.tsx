@@ -8,6 +8,21 @@ export const framed = desktop && navigator.userAgent.includes('Windows')
 export const drag = framed ? { 'data-tauri-drag-region': '' } : {}
 
 const win = () => import('@tauri-apps/api/window').then((m) => m.getCurrentWindow())
+/** 桌面外壳最小化时不会告诉页面它被隐藏了，得自己问 */
+export function onMinimize(f: (away: boolean) => void) {
+  if (!desktop) return () => {}
+  let off: (() => void) | undefined
+  let gone = false
+  void win().then(async (w) => {
+    off = await w.onResized(async () => f(await w.isMinimized()))
+    if (gone) off()
+  })
+  return () => {
+    gone = true
+    off?.()
+  }
+}
+
 const D = {
   min: 'M1 6h10',
   max: 'M1.5 1.5h9v9h-9z',

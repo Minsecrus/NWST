@@ -67,7 +67,9 @@
 @media (prefers-reduced-motion: reduce) { .flash { animation-duration: 1ms } }
 
 /* Windows 桌面版的窗口按钮，尺寸照系统的来 */
-.sysbar > * { pointer-events: none; }
+.sysbar > :not(button) { pointer-events: none; }
+.sysbar button { border: 0; background: none; padding: 0; width: 28px; height: 28px; border-radius: 6px; color: inherit; display: grid; place-items: center; }
+.sysbar button:hover { background: #b3bfb9; }
 .winbtn { flex: none; align-self: flex-start; display: flex; }
 .winbtn button { width: 46px; height: 42px; border: 0; padding: 0; background: none; color: inherit; display: grid; place-items: center; }
 .winbtn button:hover { background: #0000001a; }

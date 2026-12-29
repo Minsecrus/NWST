@@ -4,6 +4,7 @@ import { useGame, game } from './kernel/store'
 import { COURSE } from './kernel/facts'
 import { Browser } from './shell/Browser'
 import { desktop, drag, framed, WindowButtons } from './shell/frame'
+import { startMusic } from './music'
 import { begin, startStory } from './story/story'
 import './shell/shell.css'
 
@@ -66,9 +67,11 @@ export function App() {
     if (!inside || !started) return
     const a = startStory()
     const b = startRunner()
+    const c = startMusic()
     return () => {
       a()
       b()
+      c()
     }
   }, [inside, started])
   return inside && started ? <Browser /> : <Start onEnter={() => setInside(true)} />

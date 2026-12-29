@@ -5,6 +5,7 @@ import { curUrl, game, useGame } from '@/kernel/store'
 import { parseUrl } from '@/kernel/url'
 import { BOOKMARKS } from '@/sites/registry'
 import { Logo } from '@/ui/logo'
+import { toggleSound, useSound } from '@/music'
 import { onCacheCleared } from '@/story/story'
 import * as Icon from '@/ui/icons'
 import { Drawer } from './Drawer'
@@ -17,6 +18,7 @@ function Tabs() {
   const active = useGame((s) => s.active)
   const clock = useGame((s) => s.clock)
   const net = useGame((s) => s.net)
+  const sound = useSound()
   return (
     <div className="tabs" {...drag}>
       <div className="tabs-strip" role="tablist" {...drag}>
@@ -42,6 +44,7 @@ function Tabs() {
         ) : (
           <Icon.Wifi />
         )}
+        <button aria-label={sound ? '静音' : '打开声音'} title={sound ? '静音' : '打开声音'} onClick={toggleSound}>{sound ? <Icon.Sound /> : <Icon.Muted />}</button>
         <time>{clockText(clock)}</time>
       </div>
       <WindowButtons />
