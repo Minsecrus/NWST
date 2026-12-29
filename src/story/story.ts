@@ -5,8 +5,8 @@ import { game, uid, useGame, type Save } from '@/kernel/store'
 import type { ChatId, Msg, QueueItem, Shot } from '@/kernel/types'
 import { beats } from './beats'
 import { on } from './events'
-import { hint } from './hints'
-import { idle, replies } from './replies'
+import { hint, told } from './hints'
+import { AGAIN, EVIDENCE, idle, replies } from './replies'
 import { flag, say, sys, pause } from './kit'
 
 const old = (at: number, from: string, text: string): Msg => ({ id: uid(), from, at, text })
@@ -141,7 +141,7 @@ function answerBoard(text: string) {
 on('learn:reply', (text) => answerBoard(String(text)))
 
 /** 停太久时，队友会自己来说一句。现实时间计。 */
-const IDLE = [5, 10, 18].map((m) => m * 60000)
+const IDLE = [5, 10, 18, 26, 34].map((m) => m * 60000)
 
 export function startStory() {
   let busy = false
@@ -182,10 +182,18 @@ export function startStory() {
     // 到了现场不该让人干等：被驳回后一分半没动静，沈念就把话说完，并把那条记录递过来
     if (s.net === 'lab') {
       const n = (s.flags['lab.rejects'] as number) ?? 0
-      if (n === 1 && !s.flags['lab.checkout'] && Date.now() - s.progressAt > 90000) s.flag('lab.rejects', 2)
+      const still = Date.now() - s.progressAt > 90000
+      const nudge = (k: string, line: string) => {
+        if (!still || s.flags['lab.nudge'] === k) return
+        s.flag('lab.nudge', k)
+        s.enqueue(say('room', 'shennian', line))
+      }
+      if (s.flags['lab.checkout']) return s.flags['lab.quorum'] ? undefined : nudge('again', AGAIN)
+      if (n === 1 && still) s.flag('lab.rejects', 2)
+      else if (n > 1) nudge('evidence', EVIDENCE)
       return
     }
-    const nth = (s.flags['idle:' + h.id] as number) ?? 0
+    const nth = told(s, h.id)
     if (nth < h.lines.length && nth < IDLE.length && Date.now() - s.progressAt > IDLE[nth]) {
       useGame.setState({ flags: { ...s.flags, ['idle:' + h.id]: nth + 1 } })
       s.enqueue(say(h.chat, h.from, h.lines[nth]))

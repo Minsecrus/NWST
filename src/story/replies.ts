@@ -1,6 +1,7 @@
+import { BOARD_LINE } from '@/kernel/facts'
 import type { ChatId, Msg, QueueItem } from '@/kernel/types'
 import type { Save } from '@/kernel/store'
-import { hint } from './hints'
+import { hint, told } from './hints'
 import { f, flag, has, pause, pic, say, says, tagged, type Reply } from './kit'
 
 const HELP = /怎么|咋|提示|卡住|不会|不懂|下一步|接下来|然后|帮|哪里|在哪|help|\?|？|什么/i
@@ -22,6 +23,10 @@ const closing = (s: Save, just: 'who' | 'what' | 'why', chat: ChatId, from: stri
   }[left[0]]
   return say(chat, from, ...next)
 }
+
+/** 现场的两句，写到能直接照着敲 */
+export const EVIDENCE = `b4ctl checkout --evidence /media/clips/${BOARD_LINE.file}`
+export const AGAIN = '现在在场是三个人了。再仲裁一次，b4ctl --quorum-halt。'
 
 const P: ChatId[] = ['shennian', 'mingche']
 
@@ -147,6 +152,13 @@ export const replies: Reply[] = [
       ...say('group', 'shennian', '他三分钟就撤回了。撤回的东西，历史里还在。'),
       ...say('group', 'mingche', '先存着'),
     ],
+  },
+  {
+    // 点对了那次提交，但没翻到备忘
+    chat: 'group',
+    when: (s) => f(s, 'nian') && !has(s, 'memo'),
+    match: (m) => tagged(m, 'memo-near'),
+    run: () => say('group', 'shennian', '就是这次提交。讲义下面还有一个文件，ops/b4-notes.md，点上面列表里的名字能直接跳过去。'),
   },
   // ————— 实验 0
   {
@@ -321,13 +333,15 @@ export const replies: Reply[] = [
     run: (_m, s) =>
       num(s, 'lab.rejects') === 0
         ? say('room', 'shennian', 'b4ctl --quorum-halt。')
-        : [...say('room', 'shennian', '先敲 b4ctl checkout，看它要什么凭证。'), flag('lab.rejects', Math.max(2, num(s, 'lab.rejects')))],
+        : num(s, 'lab.rejects') === 1
+          ? [...say('room', 'shennian', '先敲 b4ctl checkout，看它要什么凭证。'), flag('lab.rejects', 2)]
+          : say('room', 'shennian', EVIDENCE),
   },
   {
     chat: 'room',
     when: (s) => f(s, 'lab.checkout') && !f(s, 'lab.quorum'),
     match: (m) => says(m, HELP),
-    run: () => say('room', 'shennian', '现在在场是三个人了。再仲裁一次。'),
+    run: () => say('room', 'shennian', AGAIN),
   },
   {
     chat: 'room',
@@ -360,23 +374,23 @@ export function idle(chat: ChatId, m: Msg, s: Save): QueueItem[] {
   const helper = ['group', 'three', 'mingche', 'shennian', 'office'].includes(chat)
   // 连着两句没人接，就当是卡住了
   const mk = 'mute:' + chat
-  const muted = !!m.text && num(s, mk) > 0 && !s.queue.length
+  const muted = num(s, mk) > 0 && !s.queue.length
+  const mute = [flag(mk, num(s, mk) + 1)]
   if (helper && (says(m, HELP) || muted) && h.lines.length && (chat !== 'office' || h.chat === 'office')) {
     const k = 'ask:' + h.id
-    const n = num(s, k)
+    const n = told(s, h.id)
     const who = chat === 'mingche' || chat === 'shennian' ? chat : h.from
-    return [flag(mk, 0), flag(k, Math.min(n + 1, h.lines.length - 1)), ...say(chat, who, h.lines[Math.min(n, h.lines.length - 1)])]
+    return [flag(mk, 0), flag(k, Math.min(n + 1, h.lines.length)), ...say(chat, who, h.lines[Math.min(n, h.lines.length - 1)])]
   }
   if (chat === 'group' && m.shot) {
     const n = num(s, 'grp.shot')
     const pool = ['这张看不出啥', '跟 4102 有关系吗', '先放着']
-    return n < pool.length ? [flag('grp.shot', n + 1), ...say('group', 'mingche', pool[n])] : []
+    return [...mute, ...(n < pool.length ? [flag('grp.shot', n + 1), ...say('group', 'mingche', pool[n])] : [])]
   }
-  const mute = m.text ? [flag(mk, num(s, mk) + 1)] : []
   const pool = ROT[chat]
   if (!pool?.length) return mute
   const n = num(s, 'idle.' + chat)
-  return n < pool.length ? [flag('idle.' + chat, n + 1), ...say(chat, chat, pool[n])] : mute
+  return n < pool.length ? [flag('idle.' + chat, n + 1), ...(m.shot ? mute : []), ...say(chat, chat, pool[n])] : mute
 }
 void pause
 void pic

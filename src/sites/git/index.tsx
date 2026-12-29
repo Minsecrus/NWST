@@ -262,7 +262,7 @@ function CommitPage({ repo, commit: c }: { repo: Repo; commit: Commit }) {
   const text = files.find((f) => f.path === spot)
   const added = files.flatMap((f) => [f.path, ...f.hunks.flatMap((h) => h.lines.filter((l) => l.op !== ' ' && l.text.trim()).map((l) => l.op + l.text))])
   useTitle(`${short(c.hash)} ${subject(c)}`)
-  usePageShot(useSpot(repo, spot, text ? repo.blobs[text.to || text.from] : '', { title: `${short(c.hash)} ${subject(c)}`, lines: [`${c.author.name}  ${minute(c)}`, ...added.slice(0, 10)] }))
+  usePageShot(useSpot(repo, spot, text ? repo.blobs[text.to || text.from] : '', { title: `${short(c.hash)} ${subject(c)}`, lines: [`${c.author.name}  ${minute(c)}`, ...added.slice(0, 10)], ...(files.some((f) => f.path === 'ops/b4-notes.md') ? { tag: 'memo-near' } : {}) }))
   const { ymd, hms, tz } = parts(c.date)
   const user = c.author.email.split('@')[0]
   const body = bodyOf(c)

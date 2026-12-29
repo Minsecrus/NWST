@@ -103,3 +103,33 @@ test('留信能用机柜私钥真正解开', async () => {
   const text = await decryptLetter()
   expect(text).toContain('没走出去的那一个是我')
 })
+
+test('提示里写的每条命令都真能敲，敲完就是要的那份东西', async () => {
+  const { hint } = await import('../hints')
+  game().flag('ops', { key: LAB.opsKey, seed: LAB.seed })
+  const sh = (await opsShell())!
+  const base = { ...game().flags, joined: true, nian: true, shared: true, grid: true, lab0: true, sheets: true, ops: true }
+  const clues = { memo: true, lab0: true, survey: true, circles: true }
+  const steps: [object, string][] = [[{}, 'roster'], [{ who: true }, 'protocol'], [{ who: true, what: true }, 'r3'], [{ who: true, what: true, why: true, truth: true }, 'batch']]
+  for (const [done, tag] of steps) {
+    const h = hint({ ...game(), flags: { ...base, ...done }, clues })
+    const cmd = /cat \/\S+\.(txt|log)/.exec(h.lines.at(-1)!)?.[0]
+    expect(cmd, tag).toBeTruthy()
+    const t = feed([])
+    expect((await sh.run(cmd!, t.io)).code).toBe(0)
+    expect(tagsOf(plain(t.text())).split(' ')).toContain(tag)
+  }
+  // 登录那一条把四个空都说全了
+  const login = hint({ ...game(), flags: { ...base, ops: undefined }, clues }).lines.at(-1)!
+  for (const x of [LAB.host, LAB.port, LAB.user, LAB.vlan, LAB.seed, 'ops_key']) expect(login).toContain(x)
+})
+
+test('备忘那条提示指的提交真的在那儿，而且只夹带了那一份', async () => {
+  const { hint } = await import('../hints')
+  const { changesOf, findRepo, loadRepos } = await import('@/kernel/git')
+  const h = hint({ ...game(), flags: { joined: true, nian: true, shared: true, grid: true }, clues: {} })
+  const repo = findRepo(await loadRepos(), 'cy_ops/cs1002a-lab')!
+  const c = Object.values(repo.commits).find((x) => x.message.startsWith('lab3: update handout') && x.date.startsWith('2014-11-12T23:41'))!
+  expect(h.lines.at(-1)).toContain('2014-11-12 23:41')
+  expect(changesOf(repo, c).map((x) => x.path)).toEqual(['README.md', 'lab3/README.md', 'ops/b4-notes.md'])
+})

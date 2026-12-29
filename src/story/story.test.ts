@@ -229,3 +229,39 @@ test('在群里说两句都没人接，就会有人给提示；闲聊不推迟�
   expect(last('group')).toContain('10.4.1')
   expect(game().progressAt).toBe(since)
 })
+
+test('卡在找备忘：连问几次一条比一条具体，最后一条写清楚点哪里', { timeout: 30000 }, async () => {
+  await act1()
+  see('ip2014', 'survey', 'circles')
+  sendText('group', 'M04')
+  await settle()
+  expect(hint(game()).id).toBe('memo')
+  const heard: string[] = []
+  for (let i = 0; i < 5; i++) {
+    sendText('group', '又卡住了怎么办')
+    await settle()
+    heard.push(last('group')!)
+  }
+  expect(new Set(heard).size).toBe(4)
+  expect(heard[2]).toContain('2014-11-12 23:41')
+  expect(heard[3]).toContain('ops/b4-notes.md')
+  expect(heard[4]).toBe(heard[3])
+})
+
+test('点对了提交但没翻到备忘，截图发出来会被告知往下看', { timeout: 30000 }, async () => {
+  await act1()
+  sendShot('group', shot('memo-near'))
+  await settle()
+  expect(last('group')).toContain('就是这次提交')
+  expect(last('group')).toContain('ops/b4-notes.md')
+})
+
+test('发两张没用的截图，会有人把话说明白', { timeout: 30000 }, async () => {
+  await act1()
+  sendShot('group', shot('x1'))
+  await settle()
+  expect(last('group')).toBe('这张看不出啥')
+  sendShot('group', shot('x2'))
+  await settle()
+  expect(last('group')).toBe(hint(game()).lines[0])
+})
