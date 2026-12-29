@@ -78,7 +78,7 @@ const b4ctl = (local: boolean): Cmd => async (c) => {
     // 只写了文件名，就到截屏里去找
     const path = file && [c.sh.vfs.resolve(c.sh.cwd, file, c.sh.opts.home), `${CLIPS}/${file}`].find(isFile)
     if (!path) {
-      const clips = c.sh.vfs.stat(CLIPS) ? c.sh.vfs.list(CLIPS) : []
+      const clips = c.sh.vfs.stat(CLIPS)?.type === 'dir' ? c.sh.vfs.list(CLIPS) : []
       c.err(`b4ctl: ${file ? `${file}: 没有这个文件` : '--evidence 后面要跟文件'}\n`)
       if (clips.length) c.err(`\n${CLIPS} 里有\n${columns(clips, Number(c.sh.env.COLUMNS) || 80).join('\n')}\n`)
       // 已经在找凭证了，不用等再驳回一次
@@ -104,8 +104,18 @@ const b4ctl = (local: boolean): Cmd => async (c) => {
 const slug = (s: Shot, n: number) => s.file ?? `clip-${String(n).padStart(2, '0')}.txt`
 export const clipFiles = (shots: Shot[]): VfsTree => {
   const t: VfsTree = {}
-  shots.forEach((s, i) => (t['/media/clips/' + slug(s, shots.length - i)] = [s.title, s.url, '', ...s.lines].join('\n') + '\n'))
+  shots.forEach((s, i) => (t[`${CLIPS}/${slug(s, shots.length - i)}`] = [s.title, s.url, '', ...s.lines].join('\n') + '\n'))
   return t
+}
+
+/** 把新截的图放进 /media/clips。目录没有就建；玩家把它删了、弄坏了，控制台也不能跟着死 */
+export function syncClips(sh: Shell) {
+  try {
+    sh.vfs.mkdir(CLIPS, true)
+    for (const [p, text] of Object.entries(clipFiles(game().shots))) if (!sh.vfs.stat(p)) sh.vfs.write(p, text as string)
+  } catch {
+    // 下一条命令再试
+  }
 }
 
 /** prompt 是敲下这一行时的提示符 */
@@ -149,7 +159,7 @@ export async function consoleShell(): Promise<Shell | null> {
   if (!a) return null
   const shots = game().shots
   const tree: VfsTree = { ...a.tree, ...clipFiles(shots), '/root/.keep': '' }
-  return createShell({
+  const sh = createShell({
     vfs: createVfs(tree, { owner: 'root' }),
     user: 'root',
     host: '4102',
@@ -159,6 +169,8 @@ export async function consoleShell(): Promise<Shell | null> {
     box: box(),
     without: OLD,
   })
+  syncClips(sh)
+  return sh
 }
 
 let fails = 0

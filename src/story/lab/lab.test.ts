@@ -3,7 +3,7 @@ import { BOARD_LINE, LAB, PLAYER } from '@/kernel/facts'
 import { curUrl, game } from '@/kernel/store'
 import type { Io } from '@/kernel/term'
 import { begin, boardShot } from '../story'
-import { consoleShell, opsShell, session } from './host'
+import { consoleShell, opsShell, session, syncClips } from './host'
 import { decryptLetter } from './Letter'
 import { tagsOf } from './tags'
 
@@ -129,11 +129,20 @@ test('没用过终端的人也能往下走', async () => {
   }
   expect(await far('./nope/files')).toContain('No such file')
 
-  // 一张截屏都没留的，也要等得到沈念
+  // 一张截屏都没有，或者把目录删了、换成了文件，控制台都不能死，沈念递来的那份也要收得到
   game().set({ net: 'lab', shots: [] })
   game().flag('lab.rejects', 1)
-  expect(plain((await (await consoleShell())!.run('b4ctl checkout --evidence FILE', feed([]).io)).output)).toBe('b4ctl: FILE: 没有这个文件\n')
+  const bare = (await consoleShell())!
+  const poke = async (l: string) => (syncClips(bare), plain((await bare.run(l, feed([]).io)).output))
+  expect(await poke('b4ctl checkout --evidence FILE')).toBe('b4ctl: FILE: 没有这个文件\n')
   expect(game().flags['lab.rejects']).toBe(2)
+  game().set({ shots: [boardShot()] })
+  expect(await poke('ls /media/clips')).toContain(BOARD_LINE.file)
+  await poke('rm -rf /media')
+  expect(await poke('ls /media/clips')).toContain(BOARD_LINE.file)
+  await poke('rm -rf /media/clips; touch /media/clips')
+  expect(await poke('b4ctl checkout --evidence FILE')).toContain('没有这个文件')
+  await poke('rm /media/clips')
 
   // 补录时把 FILE 原样敲进去：列出能选的文件，沈念也不再等
   game().flag('lab.rejects', 1)

@@ -5,7 +5,7 @@ import type { Io, Program } from '@/kernel/term'
 import { Cam, type CamFrame } from '@/scenes/cam'
 import { Terminal } from '@/ui/Terminal'
 import { leaveLab, sendText } from '../story'
-import { clipFiles, consoleShell } from './host'
+import { consoleShell, syncClips } from './host'
 
 const fl = (k: string) => game().flags[k]
 const until = async (io: Io, k: string, v?: unknown) => {
@@ -46,7 +46,7 @@ const program: Program = async (io) => {
         io.print('课堂会话未结束')
         continue
       }
-      for (const [p, c] of Object.entries(clipFiles(game().shots))) if (!sh.vfs.stat(p)) sh.vfs.write(p, c as string)
+      syncClips(sh)
       if (line.trim()) await sh.run(line, io)
       continue
     }
