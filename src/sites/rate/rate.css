@@ -1,19 +1,95 @@
+.rate { container-type: inline-size; height: 100%; }
+.rate .m-top nav { flex: 1; }
 .rate-search { display: flex; gap: 10px; }
 .rate-search input { flex: 1; min-width: 0; }
-.m-top .rate-search { width: 260px; margin-left: auto; }
-.rate-name { font-size: 17px; font-weight: 600; }
-.rate-by { color: var(--ink-2); font-size: 14px; }
-.rate-by > * + * { margin-left: 12px; }
-.rate-list { max-width: 780px; }
-.rate-list > li { padding: 16px 0; }
-.rate-list p { margin-top: 4px; }
-.rate-facts { color: var(--ink-2); margin-top: 8px; }
-.rate-say { font-size: 17px; margin-top: 18px; max-width: 780px; }
+.m-top .rate-search { width: 270px; }
 .m-hero .rate-search { max-width: 720px; padding: 22px 0 44px; }
 .m .m-hero .rate-search input { border: 0; height: 56px; padding: 0 22px; font-size: 18px; border-radius: 12px; color: var(--ink); }
 .m .m-hero .rate-search .btn { padding: 0 30px; font-size: 17px; border-radius: 12px; background: #3a1507; }
+
+.rate-name { font-size: 17px; font-weight: 600; }
+.m .rate-in { font-size: 14px; font-weight: 600; }
+.rate-by { color: var(--ink-2); font-size: 14px; }
+.rate-by > * + * { margin-left: 12px; }
+.m .rate-by a { color: var(--ink-2); }
+.rate-list { max-width: 820px; }
+.rate-list > li { padding: 16px 0; }
+.m .rate-list p { margin-top: 4px; }
+.m .rate-list > li > p:first-child { margin-top: 0; }
+.rate-facts { color: var(--ink-2); margin-top: 8px; }
+.rate-say { font-size: 17px; margin-top: 18px; max-width: 780px; }
+.rate-people a { display: inline-block; margin-right: 14px; }
+.rate h1 + .rate-people { margin-top: 8px; }
+
+.rate-head { display: flex; align-items: baseline; gap: 20px; }
+.rate-head h1 { flex: 1; }
+.rate-grid { display: grid; grid-template-columns: minmax(240px, 340px) 1fr; gap: 20px 56px; align-items: start; margin: 28px 0 14px; }
+.rate-bars li a { display: grid; grid-template-columns: 66px 1fr 26px; align-items: center; gap: 12px; padding: 5px 0; color: var(--ink); font-size: 14px; }
+.m .rate-bars li a { color: var(--ink); }
+.m .rate-bars li a:hover { text-decoration: none; }
+.rate-bars i { height: 14px; }
+.rate-bars b { display: block; height: 100%; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
+.rate-bars em { font-style: normal; text-align: right; color: var(--ink-2); font-variant-numeric: tabular-nums; }
+.rate-bars:has([aria-current]) a:not([aria-current]) b { opacity: .35; }
+.m .rate-bars a[aria-current] { font-weight: 650; }
+.rate-who th, .rate-who td, .rate-rank th, .rate-rank td { font-size: 15px; padding-block: 8px; }
+.rate-who td:nth-child(n + 3), .rate-rank td:nth-child(n + 4) { font-variant-numeric: tabular-nums; }
+.m .rate-who a[aria-current] { font-weight: 700; }
+.rate-now td { font-size: 15px; padding-block: 8px; }
+.rate-now td:nth-child(-n + 2) { white-space: nowrap; }
+.rate-now { max-width: 820px; }
+
+.rate-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 24px; margin: 34px 0 16px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.rate h1 + .rate-tabs, .rate .m-main > .rate-tabs:first-child { margin-top: 12px; }
+.rate-tabs nav { display: flex; gap: 22px; flex: 1; }
+.m .rate-tabs nav a { color: var(--ink-2); font-size: 17px; }
+.m .rate-tabs nav a[aria-current] { color: var(--ink); font-weight: 700; }
+.rate-tabs span { display: flex; flex-wrap: wrap; gap: 8px; }
+.rate-tabs select { padding: 5px 8px; font-size: 14px; }
+
+.rate-acts { display: flex; flex-wrap: wrap; gap: 18px; font-size: 14px; color: var(--ink-2); }
+.rate-acts button, .rate-sure button, .rate-by button, .rate-talk p button { border: 0; background: none; padding: 0; color: var(--ink-2); }
+.rate-acts button:hover, .rate-sure button:hover, .rate-by button:hover { color: var(--accent); }
+.rate-acts [aria-pressed='true'], .rate-sure button:first-of-type { color: var(--accent); font-weight: 650; }
+.rate-sure { display: inline-flex; gap: 12px; }
+.rate-talk { margin: 10px 0 4px; padding-left: 16px; border-left: 3px solid var(--line); font-size: 15px; }
+.rate-talk p b { margin-right: 10px; font-weight: 600; }
+.rate-talk p button, .rate-talk p .rate-sure { margin-left: 14px; font-size: 14px; }
+.rate-line { display: flex; gap: 10px; margin: 10px 0 22px; max-width: 820px; }
+.rate-line input { flex: 1; min-width: 0; }
+.rate-talk .rate-line, .rate-asks .rate-line { margin-bottom: 6px; }
+.rate-asks h3 { margin: 0; font-size: 17px; }
+.rate-asks > li > div { margin-top: 12px; padding-left: 16px; border-left: 3px solid var(--line); }
+.rate-write { display: flex; align-items: center; gap: 18px; margin-bottom: 20px; }
+.rate-mine { margin-bottom: 14px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.rate-form { max-width: 820px; margin-bottom: 26px; }
+.rate-form fieldset { border: 0; padding: 0; margin: 0 0 10px; display: flex; flex-wrap: wrap; gap: 6px 18px; }
+.rate-form legend { float: left; width: 44px; font-weight: 600; }
+.rate-form label input { margin-right: 6px; accent-color: var(--accent); }
+.rate-form .btn { margin: 10px 18px 0 0; }
+
+.rate-depts { columns: 2; max-width: 640px; margin-top: 18px; font-size: 17px; line-height: 2.3; }
+.rate-vs { margin-top: 18px; table-layout: fixed; }
+.rate-vs th { width: 88px; }
+.m .rate-vs tr:last-child th { border-bottom: 0; }
+.rate-vs td a + a { margin-left: 12px; }
+.rate .new { font-weight: 600; }
+
 .rate-wall { columns: 2; column-gap: 20px; }
 .rate-wall > li { break-inside: avoid; background: #fff; border-radius: 12px; padding: 22px 26px 20px; margin-bottom: 20px; }
 .rate-wall a { font-size: 18px; font-weight: 700; }
 .rate-wall p { margin-top: 6px; }
 .rate-wall .rate-by { margin-top: 10px; }
+
+@container (max-width: 760px) {
+  .rate .m-main:not(.bare) { width: calc(100% - 20px); padding-inline: 22px; }
+  .rate .m-top > div { gap: 14px; }
+  .rate .m-top nav a { padding-inline: 8px; }
+  .m-top .rate-search { width: 236px; }
+  .rate .m-top .btn { padding-inline: 12px; }
+  .rate-grid { grid-template-columns: 1fr; }
+  .rate-by > * { display: inline-block; }
+}
+@container (max-width: 560px) {
+  .rate-wall { columns: 1; }
+}

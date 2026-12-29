@@ -98,6 +98,38 @@ test('现场：先被驳回，补录离场后仲裁成立', async () => {
   expect(t.text()).toContain('仲裁成立')
 })
 
+test('结课归档之后，名单、队列和日志都停在离场那一刻', async () => {
+  game().flag('ops', { key: LAB.opsKey, seed: LAB.seed })
+  const run = async (l: string) => plain((await (await opsShell())!.run(l, feed([]).io)).output)
+  expect(await run('ls -a /')).not.toContain('.pass')
+  expect(await run('cat /srv/b4/4102/slurm-184209.out')).toContain('resume as Guide_Node')
+  game().set({ clock: 3 * 1440 + 19 * 60 + 30 })
+  expect(await run('tail -1 /var/log/d04/r3_watch.log')).toMatch(/^2026-09-24 00:30:00  occupancy=1  call/)
+  game().set({ clock: 5 * 1440 })
+  game().flag('ending', 'PASS')
+  expect(await run('tail -1 /srv/b4/roster.txt')).toBe('2026-09-24 结课，在场 0（进 7 / 出 7），A、B、C 联合签收：PB26110204 陆行舟、PB26020118 周明彻、PB26010073 沈念\n')
+  expect(await run('tail -2 /var/log/d04/r3_watch.log')).toMatch(/^2026-09-24 00:30:00 .*\n2026-09-24 21:08:00  occupancy=0  stop\n$/)
+  expect(await run('head -1 /srv/b4/queue/next_batch.txt')).toContain('已停止')
+  expect(await run('squeue -j 184209')).toContain('Invalid job id')
+  expect(await run('ps aux')).not.toContain('r3_watch')
+})
+
+test('后台经得起翻，也没有多出捷径', async () => {
+  game().flag('ops', { key: LAB.opsKey, seed: LAB.seed })
+  const sh = (await consoleShell())!
+  const run = async (l: string) => plain((await sh.run(l, feed([]).io)).output)
+  expect(await run('df -h')).not.toContain('nfs01')
+  expect(await run('bash --version; gcc --version')).toMatch(/4\.1\.5[^]*4\.4\.5/)
+  expect(await run('traceroute 10.4.0.2')).toMatch(/\n 1 +10\.4\.0\.2/)
+  expect(await run('sudo id -u')).toBe('0\n')
+  expect(await run('ls /srv/corpus/2014 /home')).toContain('said.txt')
+  expect(await run('python3 --version')).toContain('command not found')
+  game().set({ net: 'lab' })
+  expect(await run('ping -c 1 jw.nwst.edu.cn')).toContain('Temporary failure in name resolution')
+  for (const f of ['/var/log/d04/r3_watch.log', '/srv/b4/4102/slurm-184209.out', '/etc/passwd', '/srv/b4/README.txt', '/home/cy_ops/.bash_history', '/srv/corpus/2014/said.txt', '/srv/b4/roster.txt'])
+    expect((await sh.run('b4ctl checkout --evidence ' + f, feed([]).io)).code, f).toBe(1)
+})
+
 test('留信能用机柜私钥真正解开', async () => {
   game().flag('ops', { key: LAB.opsKey, seed: LAB.seed })
   const text = await decryptLetter()

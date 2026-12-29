@@ -149,6 +149,13 @@ git log --oneline             看拍过哪些
 git diff                      和上次比改了什么
 \`\`\`
 
+第一次用的机器上，先告诉它你是谁，名字和邮箱会写进每一次提交：
+
+\`\`\`
+git config --global user.name "你的名字"
+git config --global user.email 你的前缀@mail.nwst.edu.cn
+\`\`\`
+
 提交信息写清楚做了什么。三个月后你会在一排“修改”“再改”“真的最后一版”里找东西。
 
 拿到别人的仓库，除了看当前的文件，还可以看这些：
@@ -228,6 +235,13 @@ ssh xiaoming@shell.lug.nwst.edu.cn
 \`\`\`
 
 第一次连会问你认不认识这台机器，给出一串指纹。正经的做法是和管理员公布的指纹对一下再打 yes。以后如果某天突然报警说指纹变了，先问，不要按教程直接删 known_hosts。它可能只是重装了，也可能你连的不是那台机器。
+
+协会这两台的指纹：
+
+\`\`\`
+shell.lug.nwst.edu.cn  SHA256:Goi5BXqk0dy7/smvQ7fPXS1CiU9LfjyewWAEC8t2RsU
+git.lug.nwst.edu.cn    SHA256:Ux+rFiLrOcothyYMl9WY0RKzQ08qxylQD+wOFBiZRHk
+\`\`\`
 
 ## 用密钥，不用密码
 

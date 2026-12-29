@@ -1,12 +1,16 @@
-import { CST, UTC, columns, human, pad, padEnd, parseDate, strftime, width, zone } from './fmt'
-import { arith, globRegex } from './parse'
-import { Signal, type Ctx } from './shell'
-import { CmdError, defs, getopt, isDir, lines, msg, need, posixRegex } from './util'
+import { FREESHELL } from './box'
+import { CST, UTC, columns, pad, padEnd, parseDate, strftime, width, zone } from './fmt'
+import { arith, unparse } from './parse'
+import { SHELL_PID, Signal, type Ctx, type ShellImpl } from './shell'
+import { CmdError, defs, getopt, isDir, lines, msg, need } from './util'
+import { nano } from './nano'
+import { python3 } from './python'
+import { tmux } from './tmux'
 import { VfsError } from './vfs'
+import { vim } from './vim'
 
 const tz = (c: Ctx, at: Date) => zone(c.sh.env.TZ, at)
 const name = (s: string) => /^[A-Za-z_]\w*$/.test(s)
-const quote = (s: string) => `"${s.replace(/["\\$`]/g, '\\$&')}"`
 
 function cd(c: Ctx) {
   if (c.args.length > 1) {
@@ -89,15 +93,15 @@ function cal(c: Ctx) {
   c.out(month(m, `${label(m)} ${year}`).map((l) => l.trimEnd()).join('\n').trimEnd())
 }
 
-/** test 与 [ 的判断 */
-function check(c: Ctx, a: string[]): boolean {
+/** test、[、[[ 的判断 */
+export function testExpr(sh: ShellImpl, a: string[]): boolean {
   let p = 0
-  const st = (n: string) => c.sh.vfs.stat(c.sh.path(n))
+  const st = (n: string) => sh.vfs.stat(sh.path(n))
   const can = (n: string, bit: number) => {
     const s = st(n)
     if (!s) return false
-    if (c.sh.opts.user === 'root') return bit !== 1 || s.type === 'dir' || !!(s.mode & 0o111)
-    return !!((s.owner === c.sh.opts.user ? s.mode >> 6 : s.mode) & bit)
+    if (sh.opts.user === 'root') return bit !== 1 || s.type === 'dir' || !!(s.mode & 0o111)
+    return !!((s.owner === sh.opts.user ? s.mode >> 6 : s.mode) & bit)
   }
   const num = (s: string) => {
     if (!/^\s*-?\d+\s*$/.test(s)) throw new CmdError(`${s}: integer expression expected`, 2)
@@ -110,7 +114,7 @@ function check(c: Ctx, a: string[]): boolean {
   }
   const one: Record<string, (x: string) => boolean> = {
     '-n': (x) => x !== '', '-z': (x) => x === '', '-e': (x) => !!st(x), '-a': (x) => !!st(x), '-f': (x) => st(x)?.type === 'file', '-d': (x) => st(x)?.type === 'dir',
-    '-s': (x) => (st(x)?.size ?? 0) > 0, '-r': (x) => can(x, 4), '-w': (x) => can(x, 2), '-x': (x) => can(x, 1), '-L': () => false, '-h': () => false,
+    '-s': (x) => (st(x)?.size ?? 0) > 0, '-r': (x) => can(x, 4), '-w': (x) => can(x, 2), '-x': (x) => can(x, 1), '-L': () => false, '-h': () => false, '-O': (x) => st(x)?.owner === sh.opts.user, '-t': () => true, '-o': (x) => sh.flags.has({ errexit: 'e', nounset: 'u', xtrace: 'x', pipefail: 'pipefail' }[x] ?? x),
   }
   const prim = (): boolean => {
     if (a[p] === '!' && a.length - p > 1) return p++, !prim()
@@ -141,59 +145,6 @@ function check(c: Ctx, a: string[]): boolean {
   return v
 }
 
-/** 普通用户在共用机器上只看得到自己的进程 */
-function processes(c: Ctx, cmd: string) {
-  const now = c.sh.now()
-  const start = strftime('%H:%M', new Date(now.getTime() - 9 * 60000), CST)
-  return [
-    { pid: 20391, tty: '?', stat: 'S', start, time: '0:00', cpu: 0, rss: 6812, vsz: 17940, cmd: `sshd: ${c.sh.opts.user}@pts/3` },
-    { pid: 20417, tty: 'pts/3', stat: 'Ss', start, time: '0:00', cpu: 0, rss: 5264, vsz: 8276, cmd: '-bash' },
-    { pid: 21000 + (Math.floor(now.getTime() / 60000) % 900), tty: 'pts/3', stat: 'R+', start: strftime('%H:%M', now, CST), time: '0:00', cpu: 0, rss: 3340, vsz: 11492, cmd },
-  ]
-}
-
-function ps(c: Ctx) {
-  const a = c.args.join(' ')
-  const all = processes(c, ['ps', ...c.args].join(' '))
-  const user = c.sh.opts.user
-  const u = user.length > 8 ? user.slice(0, 7) + '+' : user
-  if (/-?\w*u\w*x|-?a\w*u/.test(a)) {
-    c.out('USER         PID %CPU %MEM    VSZ   RSS TTY      STAT START   TIME COMMAND')
-    for (const p of all) c.out(`${u.padEnd(8)} ${pad(p.pid, 7, ' ')}  0.0  ${(p.rss / 20316).toFixed(1)} ${pad(p.vsz, 6, ' ')} ${pad(p.rss, 5, ' ')} ${p.tty.padEnd(8)} ${p.stat.padEnd(4)} ${p.start}   ${p.time} ${p.cmd}`)
-  } else if (/-\w*f/.test(a)) {
-    c.out('UID          PID    PPID  C STIME TTY          TIME CMD')
-    all.forEach((p, i) => (/-\w*[eA]/.test(a) || i) && c.out(`${u.padEnd(8)} ${pad(p.pid, 7, ' ')} ${pad(i ? all[i - 1].pid : 20380, 7, ' ')}  0 ${p.start} ${p.tty.padEnd(8)} 00:00:00 ${p.cmd}`))
-  } else {
-    c.out('    PID TTY          TIME CMD')
-    for (const p of all.slice(1)) c.out(`${pad(p.pid, 7, ' ')} ${p.tty.padEnd(8)} 00:00:00 ${p.cmd.replace(/^-/, '').split(' ')[0]}`)
-  }
-}
-
-interface Box {
-  release: string
-  version: string
-  /** 开机时间 */
-  boot: string
-  users: number
-  load: string
-}
-const FREESHELL: Box = { release: '6.1.0-39-amd64', version: '#1 SMP PREEMPT_DYNAMIC Debian 6.1.148-1 (2026-08-26)', boot: '2026-08-28T03:12:00+08:00', users: 6, load: '0.21, 0.17, 0.11' }
-/** 地下那台 2010 年的机器，9 月 3 日凌晨被唤醒 */
-const B4: Box = { release: '2.6.32-5-amd64', version: '#1 SMP Fri May 10 08:43:19 UTC 2013', boot: '2026-09-03T02:09:00+08:00', users: 1, load: '1.02, 1.00, 1.00' }
-const box = (c: Ctx) => (['b4', '4102'].includes(c.sh.opts.host) ? B4 : FREESHELL)
-
-const up = (c: Ctx) => {
-  const now = c.sh.now()
-  const b = box(c)
-  const min = Math.max(0, Math.floor((now.getTime() - Date.parse(b.boot)) / 60000))
-  const d = Math.floor(min / 1440)
-  const h = Math.floor((min % 1440) / 60)
-  return ` ${strftime('%T', now, tz(c, now))} up ${d ? `${d} day${d > 1 ? 's' : ''}, ` : ''}${h ? `${pad(h, 2, ' ')}:${pad(min % 60)}` : `${min % 60} min`},  ${b.users} user${b.users > 1 ? 's' : ''},  load average: ${b.load}`
-}
-
-/** 总量、已用、空闲、共享、缓存、可用，单位 KiB */
-const MEM = [2031616, 612340, 731204, 2184, 688072, 1258912]
-
 const TRAIN = `
       ====        ________                ___________
   _D _|  |_______/        \\__I_I_____===__|_________|
@@ -218,25 +169,53 @@ const FORTUNES = [
   '学而不思则罔，思而不学则殆。\n                ——《论语》',
 ]
 
-const editor = (c: Ctx, cmd: string) => {
-  const f = c.args.find((a) => !/^[-+]/.test(a)) ?? '文件名'
-  c.err(`${cmd}: 网页终端没有全屏模式，打不开编辑器。改一处可以用 sed -i 's/旧/新/' ${f}，整个重写用 cat > ${f} <<EOF，写完单独一行 EOF 结束。`)
-  return 1
-}
-
 function lookup(c: Ctx, n: string): string | null {
   const { sh } = c
   if (n.includes('/')) return isDir(c, n) || !sh.vfs.stat(sh.path(n)) ? null : n
   return sh.has(n) ? (BUILTIN.has(n) ? '' : `/usr/bin/${n}`) : null
 }
-export const BUILTIN = new Set('cd pwd exit logout export unset alias unalias source . type history help echo printf read test [ [[ true false : set let shift return break continue local declare eval exec wait umask'.split(' '))
+export const BUILTIN = new Set('cd pwd exit logout export unset alias unalias source . type history help echo printf read test [ true false : set let shift return break continue local declare typeset readonly eval exec wait umask kill jobs fg bg disown trap ulimit pushd popd dirs command builtin hash getopts mapfile readarray shopt times bind'.split(' '))
+const KEYWORDS = new Set(['if', 'then', 'else', 'elif', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', 'function', 'select', 'time', '[[', '{', '}', '!'])
+const FLAGS: Record<string, string> = { errexit: 'e', nounset: 'u', xtrace: 'x', noglob: 'f', pipefail: 'pipefail', noclobber: 'C', verbose: 'v', vi: 'vi', emacs: 'emacs' }
+const box = (c: Ctx) => c.sh.opts.box ?? FREESHELL
+/** pushd 那一叠目录，家目录写成 ~ */
+const stack = (c: Ctx) => [c.sh.cwd, ...c.sh.dirs].map((d) => (d === c.sh.opts.home ? '~' : d.startsWith(c.sh.opts.home + '/') ? '~' + d.slice(c.sh.opts.home.length) : d)).join(' ')
+const SIGNALS = ['', 'HUP', 'INT', 'QUIT', 'ILL', 'TRAP', 'ABRT', 'BUS', 'FPE', 'KILL', 'USR1', 'SEGV', 'USR2', 'PIPE', 'ALRM', 'TERM', 'STKFLT', 'CHLD', 'CONT', 'STOP', 'TSTP', 'TTIN', 'TTOU', 'URG', 'XCPU', 'XFSZ', 'VTALRM', 'PROF', 'WINCH', 'IO', 'PWR', 'SYS']
+export const signalNo = (s: string) => (/^\d+$/.test(s) ? Number(s) : SIGNALS.indexOf(s.toUpperCase().replace(/^SIG/, '')))
+/** %1、%%、%+ 或 pid → 后台任务 */
+const jobOf = (c: Ctx, s: string) => {
+  const js = c.sh.jobs
+  if (/^\d+$/.test(s)) return js.find((j) => j.pid === Number(s))
+  if (s === '%%' || s === '%+' || s === '%') return js[js.length - 1]
+  if (s === '%-') return js[js.length - 2]
+  if (/^%\d+$/.test(s)) return js.find((j) => j.n === Number(s.slice(1)))
+  return s[0] === '%' ? js.find((j) => j.text.startsWith(s.slice(1))) : undefined
+}
+/** 给进程发信号。返回报错，成功为 null */
+export function sendSignal(c: Ctx, target: string, sig: number): string | null {
+  const j = jobOf(c, target)
+  if (j) {
+    if (sig && ![18, 19, 20].includes(sig)) j.sh.killed = sig
+    return null
+  }
+  if (target[0] === '%') return `${target}: no such job`
+  const pid = Number(target)
+  if (!Number.isInteger(pid)) return `${target}: arguments must be process or job IDs`
+  if (pid === SHELL_PID || pid === SHELL_PID - 26) {
+    if (sig === 9 || sig === 1 || (sig === 15 && pid !== SHELL_PID)) throw new Signal('exit', 128 + sig)
+    return null
+  }
+  const other = pid === 1 || box(c).procs.some((p) => p.pid === pid)
+  if (other && c.sh.opts.user !== 'root') return `(${pid}) - Operation not permitted`
+  if (other) return null
+  return `(${pid}) - No such process`
+}
 
 export const sys = defs({
   cd,
   date,
   cal,
   ncal: cal,
-  ps,
   pwd: (c) => c.out(c.sh.cwd),
   exit(c) {
     if (c.args[0] && !/^-?\d+$/.test(c.args[0])) {
@@ -260,8 +239,223 @@ export const sys = defs({
   true: () => 0,
   ':': () => 0,
   false: () => 1,
-  wait: () => 0,
-  set: () => 0,
+  async wait(c) {
+    const js = c.args.length ? c.args.map((a) => jobOf(c, a)).filter((j) => !!j) : [...c.sh.jobs]
+    for (const j of js) while (j.state === 'Running') await c.io.sleep(80)
+    const code = js[js.length - 1]?.code ?? (c.args.length ? 127 : 0)
+    if (c.args.length && !js.length) c.err(`bash: wait: pid ${c.args[0]} is not a child of this shell`)
+    return code
+  },
+  jobs(c) {
+    const js = c.sh.jobs
+    js.forEach((j, i) => c.out(c.args.includes('-p') ? String(j.pid) : `[${j.n}]${i === js.length - 1 ? '+' : i === js.length - 2 ? '-' : ' '}  ${c.args.includes('-l') ? j.pid + ' ' : ''}${j.state.padEnd(24)}${j.text}${j.state === 'Running' ? ' &' : ''}`))
+    if (js.some((j) => j.state !== 'Running')) c.sh.reap(c.io, true)
+  },
+  async fg(c) {
+    const j = jobOf(c, c.args[0] ?? '%%')
+    if (!j) return c.err(`bash: fg: ${c.args[0] ?? 'current'}: no such job`), 1
+    c.out(j.text)
+    try {
+      while (j.state === 'Running') await c.io.sleep(80)
+    } catch (e) {
+      j.sh.killed = 2
+      throw e
+    } finally {
+      c.sh.jobs = c.sh.jobs.filter((x) => x !== j)
+    }
+    return j.code
+  },
+  bg(c) {
+    const j = jobOf(c, c.args[0] ?? '%%')
+    if (!j) return c.err(`bash: bg: ${c.args[0] ?? 'current'}: no such job`), 1
+    c.err(`bash: bg: job ${j.n} already in background`)
+  },
+  disown(c) {
+    c.sh.jobs = c.args.length ? c.sh.jobs.filter((j) => !c.args.some((a) => jobOf(c, a) === j)) : c.sh.jobs.slice(0, -1)
+  },
+  kill(c) {
+    let sig = 15
+    const to: string[] = []
+    for (let i = 0; i < c.args.length; i++) {
+      const a = c.args[i]
+      if (a === '-l' || a === '-L') {
+        if (c.args[i + 1]) return c.out(SIGNALS[Number(c.args[i + 1]) & 127] ?? String(signalNo(c.args[i + 1])))
+        const all = SIGNALS.slice(1).map((n, k) => `${pad(k + 1, 2, ' ')}) SIG${n}`)
+        return c.out(Array.from({ length: Math.ceil(all.length / 5) }, (_, r) => all.slice(r * 5, r * 5 + 5).map((x) => x.padEnd(15)).join('').trimEnd()).join('\n'))
+      }
+      if (a === '-s' || a === '-n') sig = signalNo(c.args[++i] ?? '')
+      else if (/^-\w/.test(a) && !to.length) sig = signalNo(a.slice(1))
+      else if (a !== '--') to.push(a)
+      if (sig < 0 || sig >= 65) return c.err(`bash: kill: ${a.replace(/^-/, '')}: invalid signal specification`), 1
+    }
+    if (!to.length) {
+      c.err('kill: usage: kill [-s sigspec | -n signum | -sigspec] pid | jobspec ... or kill -l [sigspec]')
+      return 2
+    }
+    let code = 0
+    for (const t of to) {
+      const why = sendSignal(c, t, sig)
+      if (why) c.err(`bash: kill: ${why}`), (code = 1)
+    }
+    return code
+  },
+  trap(c) {
+    const { traps } = c.sh
+    if (!c.args.length || c.args[0] === '-p') return [...traps].forEach(([k, v]) => c.out(`trap -- '${v}' ${k === 'EXIT' ? k : 'SIG' + k}`))
+    if (c.args[0] === '-l') return c.sh.exec(['kill', '-l'], c.fds)
+    const [what, ...on] = c.args[0] === '--' ? c.args.slice(1) : c.args
+    for (const s of on.length ? on : [what]) {
+      const k = /^(0|EXIT)$/i.test(s) ? 'EXIT' : (SIGNALS[signalNo(s)] ?? (/^(ERR|DEBUG|RETURN)$/i.test(s) ? s.toUpperCase() : ''))
+      if (!k) return c.err(`bash: trap: ${s}: invalid signal specification`), 1
+      if (what === '-' || !on.length) traps.delete(k)
+      else traps.set(k, what)
+    }
+  },
+  ulimit(c) {
+    const all: [string, string, string][] = [['core file size', '(blocks, -c)', '0'], ['data seg size', '(kbytes, -d)', 'unlimited'], ['file size', '(blocks, -f)', 'unlimited'], ['open files', '(-n)', '1024'], ['stack size', '(kbytes, -s)', '8192'], ['cpu time', '(seconds, -t)', 'unlimited'], ['max user processes', '(-u)', '48'], ['virtual memory', '(kbytes, -v)', 'unlimited']]
+    const f = c.args.find((a) => /^-[a-zA-Z]+$/.test(a) && !/^-[SH]$/.test(a))
+    if (f === '-a') return c.out(all.map(([n, u, v]) => `${n.padEnd(20)} ${u.padStart(15)} ${v}`).join('\n'))
+    const row = all.find(([, u]) => u.includes(f ?? '-f'))
+    if (!row) return c.err(`bash: ulimit: ${f}: invalid option`), 2
+    const to = c.args.find((a) => !a.startsWith('-'))
+    if (to === undefined) return c.out(row[2])
+    if (row[2] !== 'unlimited' && (to === 'unlimited' || Number(to) > Number(row[2]))) return c.err(`bash: ulimit: ${row[0]}: cannot modify limit: Operation not permitted`), 1
+  },
+  async pushd(c) {
+    const { sh } = c
+    const to = c.args[0]
+    if (to === undefined || /^[+-]\d+$/.test(to)) {
+      if (!sh.dirs.length) return c.err('bash: pushd: no other directory'), 1
+      const all = [sh.cwd, ...sh.dirs]
+      const n = to === undefined ? 1 : to[0] === '+' ? Number(to.slice(1)) : all.length - 1 - Number(to.slice(1))
+      const turned = to === undefined ? [all[1], all[0], ...all.slice(2)] : [...all.slice(n), ...all.slice(0, n)]
+      if (await sh.exec(['cd', turned[0]], c.fds)) return 1
+      sh.dirs = turned.slice(1)
+      return c.out(stack(c))
+    }
+    const from = sh.cwd
+    if (await sh.exec(['cd', to], c.fds)) return 1
+    sh.dirs = [from, ...sh.dirs]
+    c.out(stack(c))
+  },
+  async popd(c) {
+    const { sh } = c
+    if (!sh.dirs.length) return c.err('bash: popd: directory stack empty'), 1
+    const [to, ...rest] = sh.dirs
+    if (await sh.exec(['cd', to], c.fds)) return 1
+    sh.dirs = rest
+    c.out(stack(c))
+  },
+  dirs(c) {
+    if (c.args.includes('-c')) return void (c.sh.dirs = [])
+    c.out(c.args.includes('-v') ? stack(c).split(' ').map((d, i) => `${pad(i, 2, ' ')}  ${d}`).join('\n') : stack(c))
+  },
+  set(c) {
+    const { sh } = c
+    if (!c.args.length) return c.out(Object.entries(sh.env).filter(([k]) => /^\w+$/.test(k)).sort().map(([k, v]) => `${k}=${/^[\w./:@%+,-]*$/.test(v) ? v : `'${v}'`}`).join('\n'))
+    for (let i = 0; i < c.args.length; i++) {
+      const a = c.args[i]
+      if (a === '--') return void (sh.args = [sh.args[0], ...c.args.slice(i + 1)])
+      if (a === '-o' || a === '+o') {
+        const n = c.args[++i]
+        if (!n) return c.out(Object.entries(FLAGS).map(([k, f]) => `${k.padEnd(15)}\t${sh.flags.has(f) ? 'on' : 'off'}`).join('\n'))
+        if (!FLAGS[n]) return c.err(`bash: set: ${n}: invalid option name`), 2
+        if (a === '-o') sh.flags.add(FLAGS[n])
+        else sh.flags.delete(FLAGS[n])
+      } else if (/^[-+][a-zA-Z]+$/.test(a)) {
+        // set -euo pipefail 里的 o 要带走后面那个词
+        for (const f of a.slice(1)) {
+          if (f === 'o') c.args.splice(i + 1, 0, a[0] + 'o')
+          else if (a[0] === '-') sh.flags.add(f)
+          else sh.flags.delete(f)
+        }
+      } else return void (sh.args = [sh.args[0], ...c.args.slice(i)])
+    }
+  },
+  shopt: () => 0,
+  bind: () => 0,
+  hash: () => 0,
+  times: (c) => c.out('0m0.021s 0m0.008s\n0m0.034s 0m0.012s'),
+  getopts(c) {
+    const [spec, name, ...rest] = c.args
+    if (!name) return c.err('getopts: usage: getopts optstring name [arg ...]'), 2
+    const { sh } = c
+    const args = rest.length ? rest : sh.args.slice(1)
+    const [at, sub] = (sh.env.OPTIND ?? '1').split('.').map(Number)
+    const a = args[at - 1]
+    if (!a || !/^-./.test(a) || a === '--') return sh.set(name, '?'), 1
+    const f = a[(sub || 0) + 1]
+    const i = spec.indexOf(f)
+    const more = a.length > (sub || 0) + 2
+    const next = () => sh.set('OPTIND', more ? `${at}.${(sub || 0) + 1}` : String(at + 1))
+    if (i < 0 || f === ':') {
+      next()
+      sh.set(name, '?')
+      if (spec[0] === ':') sh.set('OPTARG', f)
+      else c.err(`${sh.args[0]}: illegal option -- ${f}`)
+      return
+    }
+    if (spec[i + 1] !== ':') return next(), sh.set(name, f)
+    const v = more ? a.slice((sub || 0) + 2) : args[at]
+    sh.set('OPTIND', String(at + (more ? 1 : 2)))
+    if (v === undefined) {
+      sh.set(name, spec[0] === ':' ? ':' : '?')
+      if (spec[0] !== ':') c.err(`${sh.args[0]}: option requires an argument -- ${f}`)
+      return
+    }
+    sh.set('OPTARG', v)
+    sh.set(name, f)
+  },
+  mapfile(c) {
+    const n = c.args.filter((a) => !a.startsWith('-'))[0] ?? 'MAPFILE'
+    const strip = c.args.includes('-t')
+    c.sh.arrays.set(n, { assoc: false, v: new Map(lines(c.stdin).map((l, i) => [String(i), strip ? l : l + '\n'])) })
+  },
+  readarray: (c) => c.sh.exec(['mapfile', ...c.args], c.fds),
+  async read(c) {
+    const { sh } = c
+    const names: string[] = []
+    let [prompt, raw, secret, arr, count] = ['', false, false, '', 0]
+    for (let i = 0; i < c.args.length; i++) {
+      const a = c.args[i]
+      const m = /^-([a-z]+)(.*)$/.exec(a)
+      if (!m) names.push(a)
+      else
+        for (let j = 1; j < a.length; j++) {
+          const f = a[j]
+          if (f === 'r') raw = true
+          else if (f === 's') secret = true
+          else if (f === 'e') continue
+          else if ('ptnadu'.includes(f)) {
+            const v = a.slice(j + 1) || (c.args[++i] ?? '')
+            if (f === 'p') prompt = v
+            if (f === 'a') arr = v
+            if (f === 'n') count = Number(v)
+            break
+          } else return c.err(`bash: read: -${f}: invalid option`), 2
+        }
+    }
+    let l = await sh.readLine(c.fds, prompt, secret)
+    if (l === null) {
+      for (const n of names) sh.set(n, '')
+      return 1
+    }
+    if (count) l = l.slice(0, count)
+    if (!raw) {
+      while (l.endsWith('\\')) l = l.slice(0, -1) + ((await sh.readLine(c.fds, '> ')) ?? '')
+      l = l.replace(/\\(.)/g, '$1')
+    }
+    const ifs = sh.env.IFS ?? ' \t\n'
+    const sep = new RegExp(`[${ifs.replace(/[\\\]^-]/g, '\\$&') || '\\0'}]${/\s/.test(ifs) ? '+' : ''}`)
+    if (arr) return void sh.arrays.set(arr, { assoc: false, v: new Map(l.trim().split(sep).filter(Boolean).map((x, i) => [String(i), x])) })
+    if (!names.length) return sh.set('REPLY', l)
+    let rest = /\s/.test(ifs) ? l.trim() : l
+    names.forEach((n, i) => {
+      const m = i < names.length - 1 ? sep.exec(rest) : null
+      sh.set(n, m ? rest.slice(0, m.index) : rest)
+      rest = m ? rest.slice(m.index + m[0].length) : i < names.length - 1 ? '' : rest
+    })
+  },
   umask: (c) => (c.args.length ? undefined : c.out('0022')),
   shift(c) {
     const n = Number(c.args[0] ?? 1)
@@ -270,18 +464,7 @@ export const sys = defs({
   },
   let(c) {
     let v = 0
-    for (const a of c.args) {
-      const m = /^\s*([A-Za-z_]\w*)\s*([-+*/%]?)=(?!=)(.*)$/.exec(a)
-      const get = (n: string) => c.sh.env[n] ?? ''
-      const inc = /^\s*(?:(\+\+|--)([A-Za-z_]\w*)|([A-Za-z_]\w*)(\+\+|--))\s*$/.exec(a)
-      if (inc) {
-        const [n, by] = [inc[2] ?? inc[3], (inc[1] ?? inc[4]) === '++' ? 1 : -1]
-        const old = arith(n, get)
-        c.sh.set(n, String(old + by))
-        v = inc[1] ? old + by : old
-      } else if (m) c.sh.set(m[1], String((v = arith(m[2] ? `${m[1]}${m[2]}(${m[3]})` : m[3], get))))
-      else v = arith(a, get)
-    }
+    for (const a of c.args) v = arith(a, c.sh.getVar, c.sh.setVar)
     return v ? 0 : 1
   },
   eval: (c) => c.sh.source(c.args.join(' '), c.fds),
@@ -292,26 +475,53 @@ export const sys = defs({
       c.err('bash: source: filename argument required')
       return 2
     }
+    const keep = c.sh.args
     try {
+      if (c.args.length > 1) c.sh.args = [keep[0], ...c.args.slice(1)]
       return await c.sh.source(c.sh.vfs.read(c.sh.path(c.args[0])), c.fds)
     } catch (e) {
       if (e instanceof Signal && e.kind === 'return') return e.n
       c.err(`bash: ${c.args[0]}: ${msg(e)}`)
       return 1
+    } finally {
+      c.sh.args = keep
     }
   },
   sh: (c) => c.sh.exec(['bash', ...c.args], c.fds),
   async bash(c) {
-    if (c.args[0] === '-c') return c.sh.script(c.args[1] ?? '', c.args[2] ?? 'bash', c.args.slice(3), c.fds)
-    if (c.args[0] === '--version') return c.out('GNU bash, version 5.2.15(1)-release (x86_64-pc-linux-gnu)')
-    const f = c.args.find((a) => !a.startsWith('-'))
-    if (!f) return c.piped ? c.sh.script(c.stdin, 'bash', [], c.fds) : 0
+    const flags = c.args.filter((a) => /^-[a-z]+$/.test(a)).join('')
+    const at = c.args.findIndex((a) => !a.startsWith('-'))
+    if (c.args.includes('--version')) return c.out(`GNU bash, version ${box(c).bash}`)
+    const pre = (['e', 'x', 'u'] as const).filter((f) => flags.includes(f)).map((f) => `set -${f}; `).join('')
+    if (flags.includes('c')) {
+      if (at < 0) return c.err('bash: -c: option requires an argument'), 2
+      return c.sh.runScript(pre + c.args[at], c.args[at + 1] ?? 'bash', c.args.slice(at + 2), c.fds)
+    }
+    if (flags.includes('n') && at >= 0) {
+      const { parse } = await import('./parse')
+      try {
+        parse(c.sh.vfs.read(c.sh.path(c.args[at])))
+        return 0
+      } catch (e) {
+        c.err(`${c.args[at]}: ${(e as Error).message}`)
+        return 2
+      }
+    }
+    if (at < 0) {
+      if (!c.term || !c.fds.feed.tty) return c.sh.runScript(pre + c.stdin, 'bash', [], c.fds)
+      // 再开一层交互的 shell，exit 只退掉这一层
+      const kid = c.sh.fork()
+      await kid.session(c.fds.io)
+      return kid.status
+    }
+    let text: string
     try {
-      return await c.sh.script(c.sh.vfs.read(c.sh.path(f)), f, c.args.slice(c.args.indexOf(f) + 1), c.fds)
+      text = c.sh.vfs.read(c.sh.path(c.args[at]))
     } catch (e) {
-      c.err(`bash: ${f}: ${msg(e)}`)
+      c.err(`bash: ${c.args[at]}: ${msg(e)}`)
       return 127
     }
+    return c.sh.runScript(pre + text, c.args[at], c.args.slice(at + 1), c.fds)
   },
   async time(c) {
     const t0 = Date.now()
@@ -322,7 +532,7 @@ export const sys = defs({
   },
   test: (c) => {
     try {
-      return check(c, c.args) ? 0 : 1
+      return testExpr(c.sh, c.args) ? 0 : 1
     } catch (e) {
       c.err(`bash: test: ${msg(e)}`)
       return 2
@@ -334,21 +544,11 @@ export const sys = defs({
       return 2
     }
     try {
-      return check(c, c.args.slice(0, -1)) ? 0 : 1
+      return testExpr(c.sh, c.args.slice(0, -1)) ? 0 : 1
     } catch (e) {
       c.err(`bash: [: ${msg(e)}`)
       return 2
     }
-  },
-  '[[': (c) => {
-    const a = c.args.slice(0, -1)
-    if (c.args[c.args.length - 1] !== ']]') {
-      c.err("bash: syntax error in conditional expression")
-      return 2
-    }
-    if (a.length === 3 && ['=', '==', '!='].includes(a[1])) return globRegex(a[2]).test(a[0]) === (a[1] !== '!=') ? 0 : 1
-    if (a.length === 3 && a[1] === '=~') return posixRegex(a[2], true).test(a[0]) ? 0 : 1
-    return check(c, a) ? 0 : 1
   },
   env(c) {
     const args = [...c.args]
@@ -373,32 +573,16 @@ export const sys = defs({
     hit.forEach((a) => c.out(c.sh.env[a]))
     return hit.length === c.args.length ? 0 : 1
   },
-  export(c) {
-    const args = c.args.filter((a) => a !== '-p')
-    if (!args.length) return c.out(Object.entries(c.sh.env).filter(([k]) => !c.sh.locals.has(k)).sort().map(([k, v]) => `declare -x ${k}=${quote(v)}`).join('\n'))
-    let code = 0
-    for (const a of args) {
-      const [k, v] = a.split(/=(.*)/s)
-      if (!name(k)) {
-        c.err(`bash: export: \`${a}': not a valid identifier`)
-        code = 1
-      } else {
-        if (v !== undefined) c.sh.env[k] = v
-        c.sh.locals.delete(k)
-      }
-    }
-    return code
-  },
-  local(c) {
-    for (const a of c.args) {
-      const [k, v] = a.split(/=(.*)/s)
-      if (name(k)) c.sh.set(k, v ?? '')
-    }
-  },
-  declare: (c) => c.sh.exec(['local', ...c.args.filter((a) => !a.startsWith('-'))], c.fds),
   unset(c) {
     for (const a of c.args.filter((x) => !x.startsWith('-'))) {
+      const m = /^(\w+)\[(.+)\]$/.exec(a)
+      if (m) {
+        c.sh.arrays.get(m[1])?.v.delete(m[2])
+        continue
+      }
+      if (c.sh.readonly.has(a)) return c.err(`bash: unset: ${a}: cannot unset: readonly variable`), 1
       delete c.sh.env[a]
+      c.sh.arrays.delete(a)
       c.sh.locals.delete(a)
       c.sh.funcs.delete(a)
     }
@@ -440,7 +624,8 @@ export const sys = defs({
     for (const a of c.args.filter((x) => !x.startsWith('-'))) {
       const p = lookup(c, a)
       if (c.sh.aliases.has(a)) c.out(`${a} is aliased to \`${c.sh.aliases.get(a)}'`)
-      else if (c.sh.funcs.has(a)) c.out(`${a} is a function`)
+      else if (KEYWORDS.has(a)) c.out(`${a} is a shell keyword`)
+      else if (c.sh.funcs.has(a)) c.out(`${a} is a function\n${unparse({ k: 'func', name: a, body: c.sh.funcs.get(a)!, redirs: [] })}`)
       else if (p === '') c.out(`${a} is a shell builtin`)
       else if (p) c.out(`${a} is ${p}`)
       else {
@@ -450,6 +635,7 @@ export const sys = defs({
     }
     return code
   },
+  builtin: (c) => (c.args.length ? c.sh.exec(c.args, c.fds) : 0),
   command: (c) => (c.args[0] === '-v' ? c.sh.exec(['which', ...c.args.slice(1)], c.fds) : c.args.length ? c.sh.exec(c.args, c.fds) : 0),
   whoami: (c) => c.out(c.sh.opts.user),
   logname: (c) => c.out(c.sh.opts.user),
@@ -469,9 +655,10 @@ export const sys = defs({
     c.out(`uid=${uid}(${who}) gid=${gid}(${group}) groups=${gid}(${group})`)
   },
   groups: (c) => c.out(c.sh.group(c.sh.opts.user)),
-  users: (c) => c.out(c.sh.opts.user),
-  who: (c) => c.out(`${c.sh.opts.user.padEnd(8)} pts/3        ${strftime('%F %R', new Date(c.sh.now().getTime() - 9 * 60000), CST)}`),
+  users: (c) => c.out([...box(c).logins.map((l) => l[0]), c.sh.opts.user].sort().join(' ')),
   hostname(c) {
+    if (c.args[0] === '-I' || c.args[0] === '-i') return c.out(box(c).ip + (c.args[0] === '-I' ? ' ' : ''))
+    if (c.args[0] === '-f') return c.out(c.sh.opts.host === 'freeshell' ? 'shell.lug.nwst.edu.cn' : c.sh.opts.host)
     if (c.args[0] && !c.args[0].startsWith('-')) throw new CmdError('you must be root to change the host name')
     c.out(c.sh.opts.host)
   },
@@ -482,30 +669,14 @@ export const sys = defs({
     c.out((pick.length ? pick : f.slice(0, 1)).map(([, v]) => v).join(' '))
   },
   arch: (c) => c.out('x86_64'),
-  nproc: (c) => c.out('2'),
-  uptime: (c) => c.out(up(c)),
-  w(c) {
-    c.out(`${up(c)}\nUSER     TTY      LOGIN@   IDLE   JCPU   PCPU WHAT`)
-    c.out(`${c.sh.opts.user.padEnd(8)} pts/3    ${strftime('%R', new Date(c.sh.now().getTime() - 9 * 60000), CST)}    1.00s  0.03s  0.00s w`)
-  },
-  top(c) {
-    const m = MEM.map((k) => (k / 1024).toFixed(1).padStart(8))
-    c.out(`top -${up(c).replace(/^ /, ' ')}\nTasks:   3 total,   1 running,   2 sleeping,   0 stopped,   0 zombie`)
-    c.out(`%Cpu(s):  1.3 us,  0.7 sy,  0.0 ni, 97.9 id,  0.0 wa,  0.0 hi,  0.1 si,  0.0 st\nMiB Mem : ${m[0]} total, ${m[2]} free, ${m[1]} used, ${m[4]} buff/cache\nMiB Swap:      0.0 total,      0.0 free,      0.0 used. ${m[5]} avail Mem`)
-    c.out('\n    PID USER      PR  NI    VIRT    RES  %CPU  %MEM     TIME+ COMMAND')
-    for (const p of processes(c, 'top').reverse()) c.out(`${pad(p.pid, 7, ' ')} ${c.sh.opts.user.slice(0, 8).padEnd(8)}  20   0 ${pad(p.vsz, 7, ' ')} ${pad(p.rss, 6, ' ')} ${p.cmd === 'top' ? '  0.3' : '  0.0'} ${(p.rss / 20316).toFixed(1).padStart(5)}   0:00.0${p.cmd === 'top' ? 1 : 3} ${p.cmd.replace(/^-|:.*/g, '')}`)
-  },
-  free(c) {
-    const { o } = getopt(c, 'hmgkbt', { human: 'h', mebi: 'm', gibi: 'g' })
-    const f = (k: number) => (o.h ? (k ? human(k * 1024) + 'i' : '0B') : String(Math.floor(o.m ? k / 1024 : o.g ? k / 1048576 : k))).padStart(12)
-    c.out('               total        used        free      shared  buff/cache   available')
-    c.out(`Mem:    ${MEM.map(f).join('')}\nSwap:   ${[0, 0, 0].map(f).join('')}`)
-  },
+  nproc: (c) => c.out(String(box(c).cpus)),
   history(c) {
     if (c.args[0] === '-c') {
       c.sh.history.length = 0
       return
     }
+    if (c.args[0] === '-d') return void c.sh.history.splice(Number(c.args[1]) - 1, 1)
+    if (/^-[awrn]$/.test(c.args[0] ?? '')) return
     const h = c.sh.history
     const n = c.args[0] === undefined ? h.length : Number(c.args[0])
     if (!Number.isInteger(n) || n < 0) {
@@ -525,36 +696,25 @@ export const sys = defs({
       if (!m) throw new CmdError(`invalid time interval '${a}'\nTry 'sleep --help' for more information.`)
       s += Number(m[1]) * { '': 1, s: 1, m: 60, h: 3600, d: 86400 }[m[2]]!
     }
-    // 命令执行时没法按 Ctrl+C，睡得太久就等于卡死，十秒封顶
-    for (let left = Math.min(s, 10) * 1000; left > 0 && !c.io.closed; left -= 500) await c.io.sleep(Math.min(left, 500))
-    if (s > 10) {
-      c.err('Terminated')
-      return 143
-    }
+    await c.io.sleep(s * 1000)
   },
-  sudo(c) {
-    if (!c.args.length) {
-      c.err('usage: sudo -h | -K | -k | -V\nusage: sudo [-u user] [VAR=value] [command [arg ...]]')
-      return 1
-    }
-    c.err(`${c.sh.opts.user} is not in the sudoers file.  This incident will be reported.`)
-    return 1
+  tmux,
+  python3: (c) => python3(c),
+  pip(c) {
+    if (c.args[0] === '--version' || c.args[0] === '-V') return c.out('pip 23.0.1 from /usr/lib/python3/dist-packages/pip (python 3.11)')
+    if (c.args[0] === 'list') return c.out('Package    Version\n---------- -------\npip        23.0.1\nsetuptools 66.1.1\nwheel      0.38.4')
+    if (c.args[0] === 'config') return
+    if (c.args[0] === 'install' || c.args[0] === 'uninstall')
+      return c.err('error: externally-managed-environment\n\n× This environment is externally managed\n╰─> To install Python packages system-wide, try apt install\n    python3-xyz, where xyz is the package you are trying to\n    install.\n\nnote: If you believe this is a mistake, please contact your Python installation or OS distribution provider.'), 1
+    c.out('\nUsage:\n  pip <command> [options]\n\nCommands:\n  install                     Install packages.\n  list                        List installed packages.')
   },
-  su: (c) => (c.err('su: Authentication failure'), 1),
-  apt(c) {
-    if (/^(install|remove|purge|update|upgrade|autoremove|full-upgrade)$/.test(c.args[0] ?? '')) {
-      c.err('E: Could not open lock file /var/lib/dpkg/lock-frontend - open (13: Permission denied)\nE: Unable to acquire the dpkg frontend lock (/var/lib/dpkg/lock-frontend), are you root?')
-      return 100
-    }
-    c.out('apt 2.6.1 (amd64)')
-  },
-  'apt-get': (c) => c.sh.exec(['apt', ...c.args], c.fds),
-  vim: (c) => editor(c, 'vim'),
-  vi: (c) => editor(c, 'vi'),
-  nano: (c) => editor(c, 'nano'),
-  emacs: (c) => editor(c, 'emacs'),
-  tmux: (c) => (c.err('open terminal failed: missing or unsuitable terminal'), 1),
-  screen: (c) => (c.err('Cannot open your terminal: missing or unsuitable terminal'), 1),
+  pip3: (c) => c.sh.exec(['pip', ...c.args], c.fds),
+  vim: (c) => vim(c),
+  vi: (c) => vim(c),
+  view: (c) => vim(c, 'view'),
+  nano,
+  editor: nano,
+  pico: nano,
   async sl(c) {
     const cols = 72
     if (!c.tty) return c.out(TRAIN.join('\n'))
@@ -575,7 +735,7 @@ export const sys = defs({
   },
   help(c) {
     if (c.args.length) return c.sh.exec(['man', c.args[0]], c.fds)
-    const all = c.sh.names().filter((n) => /^[a-z]/.test(n) && !['return', 'break', 'continue', 'local', 'declare', 'wait', 'let', 'shift', 'exec', 'eval', 'command', 'set', 'umask', 'dir', 'egrep', 'fgrep', 'gawk', 'mawk', 'ncal', 'cc', 'cowsay', 'sl', 'reset', 'users', 'logname', 'emacs'].includes(n))
+    const all = c.sh.names().filter((n) => /^[a-z]/.test(n) && !['return', 'break', 'continue', 'local', 'declare', 'wait', 'let', 'shift', 'exec', 'eval', 'command', 'set', 'umask', 'dir', 'egrep', 'fgrep', 'gawk', 'mawk', 'ncal', 'cc', 'cowsay', 'sl', 'reset', 'users', 'logname', 'typeset', 'readonly', 'shopt', 'bind', 'hash', 'times', 'readarray', 'mapfile', 'builtin', 'getopts', 'disown', 'dirs', 'popd', 'pushd', 'ulimit', 'trap'].includes(n))
     c.out(columns(all, Number(c.sh.env.COLUMNS) || 80).join('\n') + (c.sh.has('man') ? '\n\nman 命令名  看某个命令怎么用' : ''))
   },
 })

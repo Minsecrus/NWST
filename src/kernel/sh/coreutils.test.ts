@@ -32,7 +32,7 @@ describe('文件', () => {
     ['rm -rf /', "rm: it is dangerous to operate recursively on '/'\nrm: use --no-preserve-root to override this failsafe\n"],
     ['mkdir -p p/q/r; rmdir p; rmdir p/q/r; find p', "rmdir: failed to remove 'p': Directory not empty\np\np/q\n"],
     ['chmod u=rw,go= a.txt; stat -c "%a %A %U %s %n" a.txt', '600 -rw------- xz_lu 26 a.txt\n'],
-    ['ln -s a b', "ln: failed to create symbolic link 'b': Operation not supported\n"],
+    ['ln -s a.txt b; ls -l b | cut -c1-10; readlink b; head -1 b; ln -s a.txt b', "lrwxrwxrwx\na.txt\napple 3\nln: failed to create symbolic link 'b': File exists\n"],
   ]))
   it('find', each([
     ["find . -name '*.c'", './src/main.c\n./src/util.c\n'],
@@ -53,7 +53,7 @@ describe('文件', () => {
     expect(await m.run('tar cvf s.tar src; tar tvf s.tar | head -2; mkdir out; tar xf s.tar -C out; diff -r src out/src && echo same; file s.tar')).toBe(
       'src/\nsrc/main.c\nsrc/util.c\nsrc/util.h\ndrwxr-xr-x xz_lu/xz_lu  0 2026-09-01 09:00 src/\n-rw-r--r-- xz_lu/xz_lu 29 2014-11-15 09:31 src/main.c\nsame\ns.tar: POSIX tar archive (GNU)\n',
     )
-    expect(await m.run('tar czf s.tgz src')).toBe('tar: gzip: Cannot exec: No such file or directory\ntar: Error is not recoverable: exiting now\n')
+    expect(await m.run('tar czf s.tgz src; tar tzf s.tgz; file s.tgz')).toMatch(/^src\/\nsrc\/main\.c\nsrc\/util\.c\nsrc\/util\.h\ns\.tgz: gzip compressed data/)
   })
 })
 
@@ -163,9 +163,12 @@ describe('网络', () => {
     expect(await m.run('ping -c 2 jw.nwst.edu.cn')).toMatch(/^PING jw\.nwst\.edu\.cn \(10\.\d+\.\d+\.\d+\)[^]*icmp_seq=2 [^]*2 packets transmitted, 2 received, 0% packet loss/)
     expect(await m.run(`ping -c 1 ${LAB.host}`)).toContain('1 received')
     expect(await m.run('ping -c 1 10.4.0.12')).toContain('100% packet loss')
-    expect(await m.run('ping baidu.com')).toBe('ping: baidu.com: Name or service not known\n')
+    expect(await m.run('ping baidu.com')).toBe('ping: baidu.com: Temporary failure in name resolution\n')
     expect(await m.run(`nc -vz ${LAB.host} ${LAB.port}`)).toBe(`Connection to ${LAB.host} ${LAB.port} port [tcp/*] succeeded!\n`)
-    expect(await m.run(`nc -vz ${LAB.host} 4106`)).toContain('Connection refused')
+    expect(await m.run(`nc -v ${LAB.host} 4106`)).toBe(`Connection to ${LAB.host} 4106 port [tcp/*] succeeded!\n`)
+    expect(await m.run(`nc -vz ${LAB.host} 4110`)).toContain('Connection refused')
+    expect(await m.run('ping -c 1 10.1.0.2')).toContain('1 received')
+    expect(await m.run('ping -6 -c 1 www.nwst.edu.cn')).toMatch(/^PING \S+\(2001:db8:/)
     expect(await m.run('nc -vz 10.4.0.12 4102')).toContain('timed out')
   })
   it('curl', async () => {
@@ -202,7 +205,7 @@ describe('slurm', () => {
     expect(await m.run('scontrol show job 1')).toContain('Invalid job id specified')
   })
   it('提交账号看得到', async () => {
-    const m = machine(undefined, { cmds: makeSlurm({ privileged: true }) })
+    const m = machine(undefined, { cmds: makeSlurm({ privileged: true, me: JOB.user }) })
     const out = await m.run(`scontrol show job ${JOB.id}`)
     for (const s of ['WorkDir=/srv/b4/4102/', 'Command=python3 agent0_bridge.py', `UserId=${JOB.user}`, 'StartTime=2026-09-03T02:10:07', 'Comment=sync_cs0114 archived_pilot', `NodeList=${JOB.node}`]) expect(out).toContain(s)
   })

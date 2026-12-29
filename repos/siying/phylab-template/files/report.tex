@@ -1,0 +1,41 @@
+\documentclass[a4paper,zihao=-4]{ctexart}
+\usepackage[margin=2.5cm]{geometry}
+\usepackage{amsmath,booktabs,graphicx,siunitx}
+\input{info}
+
+\begin{document}
+\begin{center}
+  {\zihao{2}\bfseries \labname}\\[1em]
+  \stuname\quad\stuid\quad\labdate
+\end{center}
+
+\section{实验目的}
+
+\section{实验原理}
+
+\section{实验仪器}
+
+\section{数据记录}
+\begin{table}[h]
+  \centering
+  \caption{表的标题写在表上面，图的标题写在图下面}
+  \begin{tabular}{cccc}
+    \toprule
+    次数 & $l$/cm & $30T$/s & $T$/s \\
+    \midrule
+    1 & & & \\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+\section{数据处理}
+
+\section{误差分析}
+% 不要只写“读数误差”和“空气阻力”。说清楚哪一项最大，大概多大，怎么估出来的。
+
+\section{思考题}
+
+\appendix
+\section{原始数据}
+\IfFileExists{raw.jpg}{\includegraphics[width=\textwidth]{raw.jpg}}{}
+\end{document}

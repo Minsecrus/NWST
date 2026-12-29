@@ -1,6 +1,9 @@
 import { useEffect, useMemo, useState } from 'react'
 import { usePageShot, useSite, useTitle } from '@/kernel/site'
-import { game, useGame } from '@/kernel/store'
+import { LAB } from '@/kernel/facts'
+import { curUrl, game, useGame } from '@/kernel/store'
+import type { Tab } from '@/kernel/types'
+import { parseUrl } from '@/kernel/url'
 import type { VfsTree } from '@/kernel/sh/types'
 import { Terminal } from '@/ui/Terminal'
 import { Desk, Paper, Seal } from '@/ui/doc'
@@ -17,9 +20,32 @@ export default function LabHost() {
   const net = useGame((s) => s.net)
   if (path === '/letter') return <Letter />
   if (path === '/files' || path.startsWith('/files/')) return <Files path={path.slice(6) || '/'} />
-  if (net === 'lab') return <ConsoleRoom />
+  if (net === 'lab') return <Seat />
   if (path === '/') return <Remote />
   return <Missing />
+}
+
+const isConsole = (t: Tab) => {
+  const { host, path } = parseUrl(curUrl(t))
+  return host === LAB.host && path !== '/letter' && !/^\/files(\/|$)/.test(path)
+}
+/** 坐在键盘前面的那个标签页。关掉它，别的才接得上 */
+let held = ''
+
+/** 现场控制台只有一份。开了两个标签页的话，后一个只指路，免得点名、离场都来两遍 */
+function Seat() {
+  const { tabId } = useSite()
+  const seat = useGame((s) => {
+    const ids = s.tabs.filter(isConsole).map((t) => t.id)
+    if (!ids.includes(held)) held = ids.includes(s.active) ? s.active : ids[0]
+    return held
+  })
+  if (seat === tabId) return <ConsoleRoom />
+  return (
+    <div className="b4 b4-page">
+      控制台在另一个标签页里。 <button onClick={() => game().activate(seat)}>切换过去</button>
+    </div>
+  )
 }
 
 const Missing = () => <div className="b4 b4-page">404 Not Found</div>
@@ -29,14 +55,13 @@ function Remote() {
   const [last, setLast] = useState<{ line: string; out: string } | null>(null)
   const tags = last ? tagsOf(last.out) : ''
   usePageShot(last?.out ? { title: 'b4$ ' + last.line, lines: last.out.trimEnd().split('\n').slice(0, 48), ...(tags ? { tag: tags } : {}) } : null)
-  const program = useMemo(
-    () =>
-      session((line, out) => {
-        setLast({ line, out })
-        markSeen(tagsOf(out), game().clue)
-      }),
-    [],
-  )
+  const program = useMemo(() => {
+    const seen = (line: string, out: string) => {
+      setLast({ line, out })
+      markSeen(tagsOf(out), game().clue)
+    }
+    return session(seen, seen)
+  }, [])
   return <Terminal era="2014" program={program} />
 }
 
@@ -50,16 +75,18 @@ function Files({ path }: { path: string }) {
   }, [ops])
   const file = tree?.[path]
   const text = typeof file === 'string' ? file : file?.content
+  const binary = !!text && /^(\0BIG|\x7fELF)/.test(text)
   const readable = !!file && !(typeof file === 'object' && file.mode === 0o600)
-  const tags = readable && text ? tagsOf(text) : ''
+  const tags = readable && text && !binary ? tagsOf(text) : ''
   useTitle(path)
   useEffect(() => markSeen(tags, game().clue), [tags])
-  usePageShot(readable && text ? { title: path, lines: text.trimEnd().split('\n').slice(0, 48), ...(tags ? { tag: tags } : {}) } : null)
+  usePageShot(readable && text && !binary ? { title: path, lines: text.trimEnd().split('\n').slice(0, 48), ...(tags ? { tag: tags } : {}) } : null)
 
   if (tree === undefined) return <div className="b4" />
   if (tree === null) return <div className="b4 b4-page">403 Forbidden</div>
   if (text !== undefined) {
     if (!readable) return <div className="b4 b4-page">403 Forbidden</div>
+    if (binary) return <div className="b4 b4-page">Binary file</div>
     if (/seal-order|protocol|report-/.test(path)) return <DocView path={path} text={text} />
     return <pre className="b4 b4-page">{text}</pre>
   }

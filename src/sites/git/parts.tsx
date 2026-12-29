@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { A, useSeen, useSite } from '@/kernel/site'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { A, usePageShot, useSeen, useSite } from '@/kernel/site'
 import { useGame } from '@/kernel/store'
 import type { PageShot } from '@/kernel/types'
-import { HOST, resolveRef, short, type Commit, type FileDiff, type Repo } from '@/kernel/git'
+import { HOST, resolveRef, short, type Commit, type FileDiff, type Hunk, type Repo } from '@/kernel/git'
 import { parts } from '@/kernel/git/format'
 import { highlight } from './highlight'
 
@@ -58,8 +58,8 @@ export function RefPicker({ repo, at, path, kind }: { repo: Repo; at: string; pa
   )
 }
 
-export function Clone({ repo }: { repo: Repo }) {
-  const url = `https://${HOST}/${repo.path}.git`
+/** 一段能复制的文字 */
+export function Copy({ text, show = true }: { text: string; show?: boolean }) {
   const [done, setDone] = useState(false)
   useEffect(() => {
     if (!done) return
@@ -68,11 +68,13 @@ export function Clone({ repo }: { repo: Repo }) {
   }, [done])
   return (
     <span className="git-clone">
-      <code>{url}</code>
-      <button className="btn plain" onClick={() => void navigator.clipboard?.writeText(url).then(() => setDone(true), () => {})}>{done ? '已复制' : '复制'}</button>
+      {show && <code>{text}</code>}
+      <button className="btn plain" onClick={() => void navigator.clipboard?.writeText(text).then(() => setDone(true), () => {})}>{done ? '已复制' : '复制'}</button>
     </span>
   )
 }
+
+export const Clone = ({ repo }: { repo: Repo }) => <Copy text={`https://${HOST}/${repo.path}.git`} />
 
 /** 提交信息里写到的哈希自动变成链接 */
 export function Message({ repo, text }: { repo: Repo; text: string }) {
@@ -88,7 +90,7 @@ export function Message({ repo, text }: { repo: Repo; text: string }) {
 
 export function Code({ text, path }: { text: string; path: string }) {
   return (
-    <table className={/\.(md|txt)$/.test(path) ? 'git-code wrap' : 'git-code'}>
+    <div className="git-wide"><table className={/\.(md|txt)$/.test(path) ? 'git-code wrap' : 'git-code'}>
       <tbody>
         {highlight(text, path).map((row, i) => (
           <tr key={i}>
@@ -97,7 +99,7 @@ export function Code({ text, path }: { text: string; path: string }) {
           </tr>
         ))}
       </tbody>
-    </table>
+    </table></div>
   )
 }
 
@@ -116,7 +118,35 @@ export function useSpot(repo: Repo, path: string | null, text: string, shot: Pag
 }
 export const isSpot = (path: string) => path in SPOTS
 
-export function FileChange({ repo, commit, file, onView }: { repo: Repo; commit: Commit; file: FileDiff; onView(path: string): void }) {
+/** 改动的几段 */
+export function Hunks({ hunks }: { hunks: Hunk[] }) {
+  return (
+    <table className="git-code git-diff wrap">
+      <tbody>
+        {hunks.flatMap((h, i) => {
+          let a = h.oldStart
+          let b = h.newStart
+          return [
+            <tr key={i} className="git-hunk">
+              <td colSpan={2} />
+              <td>{`@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@ ${h.section}`}</td>
+            </tr>,
+            ...h.lines.map((l, k) => (
+              <tr key={i + '-' + k} className={l.op === '+' ? 'git-add' : l.op === '-' ? 'git-del' : undefined}>
+                <td className="git-n">{l.op !== '+' && a++}</td>
+                <td className="git-n">{l.op !== '-' && b++}</td>
+                <td><i>{l.op}</i>{l.text}</td>
+              </tr>
+            )),
+          ]
+        })}
+      </tbody>
+    </table>
+  )
+}
+
+/** 一个文件改了什么。link 是它现在所在的地方 */
+export function FileChange({ file, link, onView }: { file: FileDiff; link?: string; onView(path: string): void }) {
   const box = useRef<HTMLElement>(null)
   const watch = isSpot(file.path)
   useEffect(() => {
@@ -125,33 +155,30 @@ export function FileChange({ repo, commit, file, onView }: { repo: Repo; commit:
     o.observe(box.current!)
     return () => o.disconnect()
   }, [watch, file.path, onView])
-  const at = file.status === 'D' ? commit.parents[0] : commit.hash
-  let head: ReactNode = <A href={href(repo, 'src', at, file.path)}>{file.path}</A>
-  if (file.status !== 'M') head = <>{head} {file.status === 'A' ? '新文件' : '已删除'}</>
   return (
     <section ref={box} data-file={file.path}>
-      <h3>{head}</h3>
-      <table className="git-code git-diff wrap">
-        <tbody>
-          {file.hunks.flatMap((h, i) => {
-            let a = h.oldStart
-            let b = h.newStart
-            return [
-              <tr key={i} className="git-hunk">
-                <td colSpan={2} />
-                <td>{`@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@ ${h.section}`}</td>
-              </tr>,
-              ...h.lines.map((l, k) => (
-                <tr key={i + '-' + k} className={l.op === '+' ? 'git-add' : l.op === '-' ? 'git-del' : undefined}>
-                  <td className="git-n">{l.op !== '+' && a++}</td>
-                  <td className="git-n">{l.op !== '-' && b++}</td>
-                  <td><i>{l.op}</i>{l.text}</td>
-                </tr>
-              )),
-            ]
-          })}
-        </tbody>
-      </table>
+      <h3>{link ? <A href={link}>{file.path}</A> : file.path}{file.status !== 'M' && (file.status === 'A' ? ' 新文件' : ' 已删除')}</h3>
+      <Hunks hunks={file.hunks} />
     </section>
   )
 }
+
+/** 好几个文件的改动：上面一列目录，下面逐个展开。看到要紧的文件时登记截屏 */
+export function Changes({ repo, files, shot, linkOf }: { repo: Repo; files: FileDiff[]; shot: PageShot; linkOf(f: FileDiff): string | undefined }) {
+  const [spot, setSpot] = useState<string | null>(null)
+  const onView = useCallback((p: string) => setSpot(p), [])
+  const at = files.find((f) => f.path === spot)
+  usePageShot(useSpot(repo, spot, at ? repo.blobs[at.to || at.from] : '', shot))
+  return (
+    <>
+      {files.length > 1 && (
+        <ul className="git-changed mono">
+          {files.map((f) => <li key={f.path}><A href={'#' + f.path}>{f.path}</A> {f.add > 0 && <ins>+{f.add}</ins>} {f.del > 0 && <del>−{f.del}</del>}</li>)}
+        </ul>
+      )}
+      {files.map((f) => <FileChange key={f.path} file={f} link={linkOf(f)} onView={onView} />)}
+    </>
+  )
+}
+/** 截屏时抄下来的几行 */
+export const changedLines = (files: FileDiff[]) => files.flatMap((f) => [f.path, ...f.hunks.flatMap((h) => h.lines.filter((l) => l.op !== ' ' && l.text.trim()).map((l) => l.op + l.text))])

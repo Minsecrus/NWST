@@ -2,6 +2,10 @@ import { useEffect, useState } from 'react'
 import { dateText, hm, T } from '@/kernel/clock'
 import { COURSE, PLAYER } from '@/kernel/facts'
 import { A, useFlag, usePageShot, useSeen, useTitle } from '@/kernel/site'
+import { act, useWorld } from '@/world/ledger'
+import { stamp } from '@/world/time'
+import { Attach, useFiles } from './Forms'
+import { answered, stateOf, tickets, type Ticket as Desk } from './desk'
 import { replies, requestDrop } from './drop'
 
 /** 第二次点退课时生成的工单。清课之后跟着一起没了。 */
@@ -22,6 +26,17 @@ const PE = {
 
 export function Tickets() {
   const at = useReceiptAt()
+  const mine = tickets(useWorld())
+  const row = (t: Desk) => (
+    <tr key={t.id}>
+      <td>
+        <A href={`/ticket/${t.no}`}>{t.no}</A>
+      </td>
+      <td>{t.title}</td>
+      <td>{stamp(t.at)}</td>
+      <td>{stateOf(t)}</td>
+    </tr>
+  )
   useTitle('我的工单')
   usePageShot(null)
   return (
@@ -35,6 +50,7 @@ export function Tickets() {
         </tr>
       </thead>
       <tbody>
+        {mine.filter((t) => at === null || t.at >= at).map(row)}
         {at !== null && (
           <tr>
             <td>
@@ -45,6 +61,7 @@ export function Tickets() {
             <td>已退回</td>
           </tr>
         )}
+        {at !== null && mine.filter((t) => t.at < at).map(row)}
         <tr>
           <td>
             <A href={`/ticket/${PE.id}`}>{PE.id}</A>
@@ -163,6 +180,84 @@ function PeTicket() {
   )
 }
 
+/** 自己提交的工单和申请 */
+function Mine({ t }: { t: Desk }) {
+  const w = useWorld()
+  const { list, picked, set } = useFiles(w)
+  const [text, setText] = useState('')
+  const [sure, setSure] = useState(false)
+  const state = stateOf(t)
+  const last = t.steps.at(-1)!
+  const open = !answered(t) && state !== '已撤回'
+  const add = !['已办结', '已撤回'].includes(state) && t.kind !== '体育项目调剂'
+  useTitle(t.no)
+  usePageShot({ title: `工单 ${t.no}`, lines: [t.title, t.text, `${last.who}：${last.text}`, state] })
+  return (
+    <>
+      <h1>工单 {t.no}</h1>
+      <table className="jw-info">
+        <tbody>
+          <tr>
+            <th>事项</th>
+            <td>{t.title}</td>
+            <th>状态</th>
+            <td>{state}</td>
+          </tr>
+          <tr>
+            <th>内容</th>
+            <td colSpan={3} className="jw-text">{t.text}</td>
+          </tr>
+        </tbody>
+      </table>
+      <h2>办理过程</h2>
+      <table className="full jw-steps">
+        <tbody>
+          {t.steps.map((s, i) => (
+            <tr key={i}>
+              <td className="num">{stamp(s.at)}</td>
+              <td>{s.who}</td>
+              <td className="jw-text">
+                {s.text}
+                {s.files?.map((f) => <div key={f.name}>附：{f.name}</div>)}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      {open && (
+        <p className="jw-sure jw-act">
+          {sure ? (
+            <>
+              撤回后不再办理，确定撤回？
+              <button onClick={() => act('jw.recall', { ticket: t.id })}>确定</button>
+              <button onClick={() => setSure(false)}>取消</button>
+            </>
+          ) : (
+            <button onClick={() => setSure(true)}>撤回</button>
+          )}
+        </p>
+      )}
+      {add && (
+        <form
+          className="jw-form"
+          onSubmit={(e) => {
+            e.preventDefault()
+            if (!text.trim() && !picked.length) return
+            act('jw.more', { ticket: t.id, text: text.trim(), ...(picked.length ? { files: picked } : {}) })
+            setText('')
+            set([])
+          }}
+        >
+          <h2>补充材料</h2>
+          <textarea aria-label="补充说明" rows={3} value={text} onChange={(e) => setText(e.target.value)} />
+          <Attach list={list} picked={picked} set={set} />
+          <button disabled={!text.trim() && !picked.length}>提交</button>
+        </form>
+      )}
+    </>
+  )
+}
+
 function NoTicket() {
   useTitle('工单不存在')
   usePageShot(null)
@@ -171,6 +266,8 @@ function NoTicket() {
 
 export function Ticket({ id }: { id: string }) {
   const at = useReceiptAt()
+  const mine = tickets(useWorld()).find((t) => t.no === id)
   if (id === COURSE.ticket && at !== null) return <Receipt at={at} />
+  if (mine) return <Mine key={id} t={mine} />
   return id === PE.id ? <PeTicket /> : <NoTicket />
 }

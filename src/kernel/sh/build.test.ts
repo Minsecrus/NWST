@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it } from 'vitest'
 import { cloneInto } from '@/kernel/git/cmd'
-import { machine } from './testkit'
+import { machine, terminal } from './testkit'
 
 const YEAR = new Date().getFullYear()
 const run1 = async (src: string, argv = '', stdin = '') => {
@@ -43,12 +43,12 @@ int main(int argc, char **argv) {
     ).toBe('2 1 0 | 1 9 | 6 | 610\nabcd 4 4 4294967295 f 0.33 z    42|42   | 7\n-3 -1 -2147483648 2147483648\ntwo\nfall\n')
   })
   it('边问边答', async () => {
-    const m = machine({ '/home/xz_lu/a.c': '#include <stdio.h>\nint main(void) { int n, s = 0; printf("? "); while (scanf("%d", &n) == 1) { s += n; printf("= %d\\n? ", s); } printf("bye\\n"); return 0; }' })
-    const typed = ['3', '4', '', '']
-    let out = ''
-    const io = { ...m.io, closed: false, print: (t = '') => void (out += t + '\n'), write: (t: string) => void (out += t), ask: async () => ((out += `<${typed[0]}>`), typed.shift()!) }
-    await m.sh.run('gcc a.c && ./a.out', io)
-    expect(out).toBe('? <3>= 3\n? <4>= 7\n? <><>bye\n')
+    const t = terminal(machine({ '/home/xz_lu/a.c': '#include <stdio.h>\nint main(void) { int n, s = 0; printf("? "); while (scanf("%d", &n) == 1) { s += n; printf("= %d\\n? ", s); } printf("bye\\n"); return 0; }' }))
+    await t.type('gcc a.c && ./a.out')
+    expect(await t.type('3', '', '4')).toBe('3\n= 3\n? \n4\n= 7\n? ')
+    t.con.eof()
+    await t.settle()
+    expect(t.text()).toContain('? bye\n')
   })
   it('出错的程序', async () => {
     expect(await run1('int main(void){ int *p = 0; *p = 1; return 0; }')).toBe('Segmentation fault (core dumped)\n')
@@ -129,5 +129,20 @@ EOF`)
     it('clean 与脚本循环', async () => {
       expect(await m.run('make clean >/dev/null; ls lab1')).toBe('Makefile  README.md  bits.c  btest.c\n')
     })
+  })
+})
+
+describe('printf 的整数宽度', () => {
+  const run = async (body: string, flags = '') => (await machine({ '/home/xz_lu/a.c': `#include <stdio.h>\nint main(void) {\n  ${body}\n  return 0;\n}\n` }).run(`gcc ${flags} a.c && ./a.out`))
+  it('%d 只看低 32 位', async () => {
+    expect(await run('long long x = 8589934597LL; printf("%d %lld %u\\n", x, x, -1);')).toBe('5 8589934597 4294967295\n')
+    expect(await run('long long x = 3000000000LL; printf("%d %ld\\n", x, 1L << 40);')).toBe('-1294967296 1099511627776\n')
+    expect(await run('printf("%hhd %hu %x %lx %#x %.3d\\n", 300, 70000, -1, -1L, 255, 7);')).toBe('44 4464 ffffffff ffffffffffffffff 0xff 007\n')
+    expect(await run('printf("%g %g %g %g\\n", 1e20, 0.00001, 100000.0, 2.50);')).toBe('1e+20 1e-05 100000 2.5\n')
+  })
+  it('警告里写 long long int', async () => {
+    expect(await run('long long x = 1; printf("%d\\n", x);', '-Wall')).toContain('format ‘%d’ expects argument of type ‘int’, but argument 2 has type ‘long long int’')
+    expect(await run('int x = 1; printf("%lld\\n", x);', '-Wall')).toContain('format ‘%lld’ expects argument of type ‘long long int’, but argument 2 has type ‘int’')
+    expect(await run('long x = 1; printf("%ld %zu\\n", x, sizeof x);', '-Wall')).toBe('1 8\n')
   })
 })

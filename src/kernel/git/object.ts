@@ -51,13 +51,17 @@ export function hashObject(type: ObjectType, body: string | Uint8Array): string 
 }
 
 export interface TreeEntry {
-  mode: '100644' | '040000'
+  mode: '100644' | '100755' | '040000'
   name: string
   hash: string
 }
 
-/** 把扁平快照折成树对象。返回根树的哈希，以及每个目录（根为 ''）的哈希和条目 */
-export function buildTrees(files: Record<string, string>): { root: string; dirs: Record<string, { hash: string; entries: TreeEntry[] }> } {
+/** 自带的仓库没有单独记权限，脚本按可执行算 */
+const runnable = (path: string) => /\.(sh|py)$/.test(path)
+export const isExec = (c: Pick<Commit, 'exec'>, path: string) => c.exec?.includes(path) ?? runnable(path)
+
+/** 把扁平快照折成树对象。exec 是有执行权限的路径。返回根树的哈希，以及每个目录（根为 ''）的哈希和条目 */
+export function buildTrees(files: Record<string, string>, exec?: string[]): { root: string; dirs: Record<string, { hash: string; entries: TreeEntry[] }> } {
   const dirs: Record<string, { hash: string; entries: TreeEntry[] }> = {}
   const build = (prefix: string, paths: string[]): string => {
     const kids = new Map<string, string[]>()
@@ -65,7 +69,7 @@ export function buildTrees(files: Record<string, string>): { root: string; dirs:
     for (const p of paths) {
       const rest = p.slice(prefix.length)
       const slash = rest.indexOf('/')
-      if (slash < 0) entries.push({ mode: '100644', name: rest, hash: files[p] })
+      if (slash < 0) entries.push({ mode: isExec({ exec }, p) ? '100755' : '100644', name: rest, hash: files[p] })
       else kids.set(rest.slice(0, slash), [...(kids.get(rest.slice(0, slash)) ?? []), p])
     }
     for (const [name, sub] of kids) entries.push({ mode: '040000', name, hash: build(prefix + name + '/', sub) })
@@ -93,8 +97,8 @@ const stamp = (who: Author, iso: string) => {
   return `${who.name} <${who.email}> ${Date.parse(iso) / 1000} ${tz ? tz[1] + tz[2] : '+0000'}`
 }
 
-export const commitText = (c: Pick<Commit, 'parents' | 'author' | 'date' | 'message'>, tree: string) =>
-  [`tree ${tree}`, ...c.parents.map((p) => `parent ${p}`), `author ${stamp(c.author, c.date)}`, `committer ${stamp(c.author, c.date)}`, '', c.message, ''].join('\n')
+export const commitText = (c: Pick<Commit, 'parents' | 'author' | 'date' | 'message' | 'committer' | 'committed'>, tree: string) =>
+  [`tree ${tree}`, ...c.parents.map((p) => `parent ${p}`), `author ${stamp(c.author, c.date)}`, `committer ${stamp(c.committer ?? c.author, c.committed ?? c.date)}`, '', c.message, ''].join('\n')
 
 export const tagText = (name: string, t: Pick<TagObject, 'target' | 'tagger' | 'date' | 'message'>) =>
   [`object ${t.target}`, 'type commit', `tag ${name}`, `tagger ${stamp(t.tagger, t.date)}`, '', t.message, ''].join('\n')

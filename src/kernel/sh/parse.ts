@@ -1,6 +1,14 @@
 // Shell 语法：字符串 → 语法树。词只切开、不展开，展开在执行时做。
 
-export class SyntaxErr extends Error {}
+export class SyntaxErr extends Error {
+  constructor(
+    message: string,
+    /** 出错在第几行，脚本报错时用 */
+    public line = 0,
+  ) {
+    super(message)
+  }
+}
 /** 引号、括号或 heredoc 还没结束，交互时应继续要下一行 */
 export class Incomplete extends Error {}
 
@@ -12,11 +20,21 @@ export interface Redir {
   /** heredoc 定界符没加引号时要展开正文 */
   expand?: boolean
 }
+/** 名=值、名[下标]=值、名+=值、名=(一 二 三) */
+export interface Assign {
+  name: string
+  sub?: string
+  add: boolean
+  raw: string
+  list?: string[]
+}
 export type Node =
-  | { k: 'simple'; assigns: [string, string][]; words: string[]; redirs: Redir[] }
+  | { k: 'simple'; assigns: Assign[]; words: string[]; redirs: Redir[]; line: number }
   | { k: 'sub' | 'group'; body: List; redirs: Redir[] }
   | { k: 'if'; arms: [List, List][]; other?: List; redirs: Redir[] }
-  | { k: 'for'; name: string; words: string[] | null; body: List; redirs: Redir[] }
+  | { k: 'for'; name: string; words: string[] | null; body: List; redirs: Redir[]; pick?: boolean }
+  | { k: 'cfor'; init: string; cond: string; step: string; body: List; redirs: Redir[] }
+  | { k: 'cond'; items: string[]; redirs: Redir[]; line: number }
   | { k: 'while'; until: boolean; cond: List; body: List; redirs: Redir[] }
   | { k: 'case'; word: string; arms: { pats: string[]; body: List }[]; redirs: Redir[] }
   | { k: 'func'; name: string; body: Node; redirs: Redir[] }
@@ -26,7 +44,7 @@ export interface Pipeline {
 }
 export type List = { op: ';' | '&&' | '||'; pipe: Pipeline; bg?: boolean }[]
 
-type Tok = { t: 'word'; v: string } | { t: 'op'; v: string } | { t: 'redir'; r: Redir } | { t: 'nl' }
+type Tok = ({ t: 'word'; v: string } | { t: 'op'; v: string } | { t: 'redir'; r: Redir } | { t: 'nl' } | { t: 'cond'; items: string[] }) & { line: number }
 
 const eof = (what: string) => new Incomplete(`unexpected EOF while looking for matching \`${what}'`)
 
@@ -80,15 +98,56 @@ export function skipQuoted(s: string, i: number): number {
 
 export const unquote = (raw: string) => raw.replace(/\\(.)|'([^']*)'|"((?:\\.|[^"\\])*)"/gs, (_, a, b, c) => a ?? b ?? String(c).replace(/\\(["\\$`])/g, '$1'))
 
-const RESERVED = new Set(['if', 'then', 'elif', 'else', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', '{', '}', '!'])
+const RESERVED = new Set(['if', 'then', 'elif', 'else', 'fi', 'for', 'while', 'until', 'do', 'done', 'case', 'esac', '{', '}', '!', 'function', 'select'])
+const ASSIGN = /^([A-Za-z_]\w*)(?:\[([^\]]*)\])?(\+?)=([\s\S]*)$/
 
+/** 从左括号开始，返回配对的右括号之后的位置 */
+function skipParen(s: string, i: number): number {
+  let depth = 0
+  while (i < s.length) {
+    if (/['"`\\$]/.test(s[i])) {
+      i = skipQuoted(s, i)
+      continue
+    }
+    if (s[i] === '(') depth++
+    else if (s[i] === ')' && --depth === 0) return i + 1
+    i++
+  }
+  throw eof(')')
+}
+/** 认出赋值；数组字面量在这里拆成一个个词 */
+export function assignment(v: string): Assign | null {
+  const m = ASSIGN.exec(v)
+  if (!m) return null
+  const a: Assign = { name: m[1], add: !!m[3], raw: m[4], ...(m[2] !== undefined && { sub: m[2] }) }
+  if (m[4].startsWith('(') && m[4].endsWith(')')) a.list = lex(m[4].slice(1, -1)).flatMap((t) => (t.t === 'word' ? [t.v] : []))
+  return a
+}
+
+type Bare<T> = T extends unknown ? Omit<T, 'line'> : never
 function lex(src: string): Tok[] {
-  const out: Tok[] = []
+  const toks: Tok[] = []
   const docs: Redir[] = []
   let i = 0
+  let [line, counted] = [1, 0]
+  const out = {
+    get last() {
+      return toks[toks.length - 1] as Tok | undefined
+    },
+    push(...ts: Bare<Tok>[]) {
+      for (; counted < i; counted++) if (src[counted] === '\n') line++
+      for (const t of ts) toks.push({ ...t, line: t.t === 'nl' ? line - 1 : line } as Tok)
+    },
+  }
   const word = () => {
     const from = i
-    while (i < src.length && !/[\s|&;<>()]/.test(src[i])) i = /['"`\\$]/.test(src[i]) ? skipQuoted(src, i) : i + 1
+    while (i < src.length) {
+      // a=(1 2 3) 与 <(命令) 里的括号是词的一部分
+      if (src[i] === '(' && /^[A-Za-z_]\w*(\[[^\]]*\])?\+?=$/.test(src.slice(from, i))) i = skipParen(src, i)
+      else if (/[<>]/.test(src[i]) && src[i + 1] === '(' && i === from) i = skipParen(src, i + 1)
+      else if (/[\s|&;<>()]/.test(src[i])) break
+      else i = /['"`\\$]/.test(src[i]) ? skipQuoted(src, i) : i + 1
+    }
     return src.slice(from, i).replace(/\\\n/g, '')
   }
   const blanks = () => {
@@ -124,13 +183,13 @@ function lex(src: string): Tok[] {
       continue
     }
     const redir = /^(\d*)(<<<|<<-?|&>>|&>|>>|>\||>&|<&|>|<)/.exec(src.slice(i, i + 8))
-    if (redir) {
+    if (redir && !/^[<>]\(/.test(src.slice(i, i + 2))) {
       i += redir[0].length
       let op = redir[2]
       const fd = redir[1] ? Number(redir[1]) : op.startsWith('<') ? 0 : 1
       blanks()
       const target = word()
-      if (!target) throw new SyntaxErr(`syntax error near unexpected token \`${i >= src.length || src[i] === '\n' ? 'newline' : src[i]}'`)
+      if (!target) throw new SyntaxErr(`syntax error near unexpected token \`${i >= src.length || src[i] === '\n' ? 'newline' : src[i]}'`, line)
       if (op === '>|') op = '>'
       if (op === '<&') op = '>&'
       const r = { fd, op: op.replace('-', ''), target: (op === '<<-' ? '-' : '') + target } as Redir
@@ -138,7 +197,33 @@ function lex(src: string): Tok[] {
       out.push({ t: 'redir', r })
       continue
     }
-    const before = out[out.length - 1]
+    const before = out.last
+    const start = !before || (before.t === 'word' ? RESERVED.has(before.v) && !/^(for|case|function|select)$/.test(before.v) : before.t === 'nl' || (before.t === 'op' && before.v !== ')'))
+    if (start && /^\[\[\s/.test(src.slice(i, i + 3))) {
+      // [[ ]] 里的 && || < > ( ) 另有意思，整段拿出来
+      const items: string[] = []
+      for (i += 2; ; ) {
+        while (/\s/.test(src[i] ?? '')) i++
+        if (i >= src.length) throw eof(']]')
+        const op = /^(&&|\|\||[<>()])/.exec(src.slice(i, i + 2))
+        // =~ 右边的正则可以带括号和竖线
+        if (items[items.length - 1] === '=~') {
+          const from = i
+          while (i < src.length && !/\s/.test(src[i])) i = /['"`\\$]/.test(src[i]) ? skipQuoted(src, i) : src[i] === '(' ? skipParen(src, i) : i + 1
+          items.push(src.slice(from, i))
+        } else if (op) {
+          items.push(op[0])
+          i += op[0].length
+        } else {
+          const w = word()
+          if (w === ']]') break
+          if (!w) throw new SyntaxErr(`syntax error in conditional expression: unexpected token \`${src[i]}'`, line)
+          items.push(w)
+        }
+      }
+      out.push({ t: 'cond', items })
+      continue
+    }
     if (src.startsWith('((', i) && (before?.t !== 'word' || RESERVED.has(before.v))) {
       // (( 算式 )) 就是 let "算式"
       let depth = 0
@@ -147,7 +232,9 @@ function lex(src: string): Tok[] {
       else if (src[e] === ')' && --depth === 0) break
       if (e >= src.length) throw eof(')')
       if (src[e - 1] === ')') {
-        out.push({ t: 'word', v: 'let' }, { t: 'word', v: `"${src.slice(i + 2, e - 1).trim()}"` })
+        const inner = src.slice(i + 2, e - 1).trim()
+        if (before?.t === 'word' && before.v === 'for') out.push({ t: 'word', v: `((${inner}))` })
+        else out.push({ t: 'word', v: 'let' }, { t: 'word', v: `"${inner}"` })
         i = e + 1
         continue
       }
@@ -161,7 +248,7 @@ function lex(src: string): Tok[] {
     out.push({ t: 'word', v: word() })
   }
   if (docs.length) throw new Incomplete(`here-document delimited by end-of-file (wanted \`${unquote(docs[0].target.replace(/^-/, ''))}')`)
-  return out
+  return toks
 }
 
 export function parse(src: string): List {
@@ -178,7 +265,7 @@ export function parse(src: string): List {
   const fail = (): never => {
     const t = toks[p]
     if (!t) throw new Incomplete('syntax error: unexpected end of file')
-    throw new SyntaxErr(`syntax error near unexpected token \`${t.t === 'nl' ? 'newline' : t.t === 'redir' ? t.r.op : t.v}'`)
+    throw new SyntaxErr(`syntax error near unexpected token \`${t.t === 'nl' ? 'newline' : t.t === 'redir' ? t.r.op : t.t === 'cond' ? '[[' : t.v}'`, t.line)
   }
   const newlines = () => {
     while (toks[p]?.t === 'nl') p++
@@ -239,6 +326,10 @@ export function parse(src: string): List {
   }
   const command = (): Node => {
     const t = toks[p]
+    if (t?.t === 'cond') {
+      p++
+      return { k: 'cond', items: t.items, redirs: redirs(), line: t.line }
+    }
     if (isOp('(')) {
       p++
       const b = body([])
@@ -281,11 +372,33 @@ export function parse(src: string): List {
           expect('done')
           return { k: 'while', until: t.v === 'until', cond, body: b, redirs: redirs() }
         }
+        case 'function': {
+          p++
+          const n = toks[p++]
+          if (n?.t !== 'word') return p--, fail()
+          if (isOp('(')) {
+            p++
+            if (!isOp(')')) fail()
+            p++
+          }
+          newlines()
+          return { k: 'func', name: n.v, body: command(), redirs: [] }
+        }
+        case 'select':
         case 'for': {
           p++
           const n = toks[p]
           if (n?.t !== 'word') return fail()
-          if (!/^[A-Za-z_]\w*$/.test(n.v)) throw new SyntaxErr(`\`${n.v}': not a valid identifier`)
+          const c = /^\(\(([^;]*);([^;]*);([\s\S]*)\)\)$/.exec(n.v)
+          if (c) {
+            p++
+            if (isOp(';')) p++
+            expect('do')
+            const b = body(['done'])
+            expect('done')
+            return { k: 'cfor', init: c[1], cond: c[2], step: c[3], body: b, redirs: redirs() }
+          }
+          if (!/^[A-Za-z_]\w*$/.test(n.v)) throw new SyntaxErr(`\`${n.v}': not a valid identifier`, n.line)
           p++
           newlines()
           let words: string[] | null = null
@@ -298,7 +411,7 @@ export function parse(src: string): List {
           expect('do')
           const b = body(['done'])
           expect('done')
-          return { k: 'for', name: n.v, words, body: b, redirs: redirs() }
+          return { k: 'for', name: n.v, words, body: b, redirs: redirs(), ...(t.v === 'select' && { pick: true }) }
         }
         case 'case': {
           p++
@@ -330,13 +443,13 @@ export function parse(src: string): List {
           return fail()
       }
     }
-    const node: Node = { k: 'simple', assigns: [], words: [], redirs: [] }
+    const node: Node = { k: 'simple', assigns: [], words: [], redirs: [], line: t?.line ?? 0 }
     for (;;) {
       const x = toks[p]
       if (x?.t === 'redir') node.redirs.push(x.r)
       else if (x?.t === 'word') {
-        const a = node.words.length ? null : /^([A-Za-z_]\w*)=([\s\S]*)$/.exec(x.v)
-        if (a) node.assigns.push([a[1], a[2]])
+        const a = node.words.length ? null : assignment(x.v)
+        if (a) node.assigns.push(a)
         else node.words.push(x.v)
       } else break
       p++
@@ -357,8 +470,10 @@ export function parse(src: string): List {
 
 export type Seg =
   | { t: 'lit'; v: string; q: boolean }
-  | { t: 'var'; name: string; op: string; arg: string; q: boolean }
+  | { t: 'var'; name: string; /** 数组下标，@ 和 * 是全部 */ sub?: string; op: string; arg: string; q: boolean }
   | { t: 'cmd'; src: string; q: boolean }
+  /** <(命令) 与 >(命令) */
+  | { t: 'proc'; src: string; into: boolean; q: boolean }
   | { t: 'math'; src: string; q: boolean }
 
 const DOLLAR = /^\$(?:([A-Za-z_]\w*)|([0-9?$!#@*-]))/
@@ -377,9 +492,9 @@ function dollar(s: string, i: number, q: boolean): [Seg, number] {
   if (s[i + 1] === '{') {
     const e = skipQuoted(s, i)
     const inner = s.slice(i + 2, e - 1)
-    const m = /^(#?)([A-Za-z_]\w*|[0-9?$!#@*-])(?:(:?[-+=?]|##?|%%?|\/\/?|\^\^?|,,?|:)([\s\S]*))?$/.exec(inner)
-    if (!m || (m[1] && m[3])) throw new SyntaxErr(`\${${inner}}: bad substitution`)
-    return [{ t: 'var', name: m[2], op: m[1] ? 'len' : (m[3] ?? ''), arg: m[4] ?? '', q }, e]
+    const m = /^([#!]?)([A-Za-z_]\w*|\d+|[?$!#@*-])(?:\[([^\]]*)\])?(?:(:?[-+=?]|##?|%%?|\/\/?|\^\^?|,,?|:)([\s\S]*))?$/.exec(inner)
+    if (!m || (m[1] && m[4])) throw new SyntaxErr(`\${${inner}}: bad substitution`)
+    return [{ t: 'var', name: m[2], ...(m[3] !== undefined && { sub: m[3] }), op: m[1] === '#' ? 'len' : m[1] ? 'ref' : (m[4] ?? ''), arg: m[5] ?? '', q }, e]
   }
   if (s[i + 1] === "'" && !q) {
     const e = skipQuoted(s, i)
@@ -417,6 +532,7 @@ export function segments(raw: string, inQuotes = false): Seg[] {
     dq(raw.length)
     return out
   }
+  if (/^[<>]\(/.test(raw)) return [{ t: 'proc', src: raw.slice(2, -1), into: raw[0] === '>', q: true }]
   while (i < raw.length) {
     const c = raw[i]
     if (c === '\\') {
@@ -520,56 +636,117 @@ export function globRegex(pat: string, whole = true): RegExp {
   return new RegExp(whole ? `^${re}$` : re, 'u')
 }
 
-/** $(( )) 与 let 用的整数算式 */
-export function arith(src: string, get: (name: string) => string): number {
-  const toks = src.match(/\d+|0x[0-9a-fA-F]+|[A-Za-z_]\w*|\*\*|<<|>>|<=|>=|==|!=|&&|\|\||[-+*/%<>()!~?:&|^]/g) ?? []
-  if (toks.join('') !== src.replace(/\s+/g, '').replace(/\$/g, '')) throw new SyntaxErr(`${src}: syntax error: invalid arithmetic operator`)
+/** $(( ))、(( ))、let 用的整数算式。set 没给时不许赋值 */
+export function arith(src: string, get: (name: string) => string, set?: (name: string, v: string) => void): number {
+  const toks = src.match(/0x[0-9a-fA-F]+|\d+#\w+|\d+|[A-Za-z_]\w*(?:\[[^\]]*\])?|\*\*|<<=|>>=|<<|>>|<=|>=|==|!=|&&|\|\||\+\+|--|[-+*/%&|^]=|[-+*/%<>()!~?:&|^=,]/g) ?? []
+  const bad = (why: string) => new SyntaxErr(`${src.trim()}: ${why}`)
+  if (toks.join('') !== src.replace(/\s+/g, '').replace(/\$/g, '')) throw bad('syntax error: invalid arithmetic operator')
   let p = 0
   const prec: Record<string, number> = { '||': 1, '&&': 2, '|': 3, '^': 4, '&': 5, '==': 6, '!=': 6, '<': 7, '>': 7, '<=': 7, '>=': 7, '<<': 8, '>>': 8, '+': 9, '-': 9, '*': 10, '/': 10, '%': 10, '**': 11 }
+  const apply = (op: string, a: number, b: number): number => {
+    if ((op === '/' || op === '%') && b === 0) throw bad('division by 0 (error token is "0")')
+    const f: Record<string, () => number | boolean> = {
+      '||': () => (a || b ? 1 : 0), '&&': () => (a && b ? 1 : 0), '|': () => a | b, '^': () => a ^ b, '&': () => a & b, '==': () => a === b, '!=': () => a !== b,
+      '<': () => a < b, '>': () => a > b, '<=': () => a <= b, '>=': () => a >= b, '<<': () => a * 2 ** b, '>>': () => Math.floor(a / 2 ** b),
+      '+': () => a + b, '-': () => a - b, '*': () => a * b, '/': () => Math.trunc(a / b), '%': () => a % b, '**': () => a ** b,
+    }
+    return Number(f[op]())
+  }
+  const name = (t: string | undefined): t is string => t !== undefined && /^[A-Za-z_]/.test(t)
+  const value = (t: string) => {
+    const v = get(t).trim()
+    return /^-?\d+$/.test(v) ? Number(v) : v && v !== t ? arith(v, get) : 0
+  }
+  const put = (t: string, v: number) => {
+    if (!set) throw bad('attempted assignment to non-variable')
+    set(t, String(v))
+    return v
+  }
   const atom = (): number => {
     const t = toks[p++]
     if (t === '(') {
-      const v = ternary()
-      if (toks[p++] !== ')') throw new SyntaxErr(`${src}: syntax error: missing \`)'`)
+      const v = comma()
+      if (toks[p++] !== ')') throw bad("syntax error: missing `)'")
       return v
     }
+    if ((t === '++' || t === '--') && name(toks[p])) return put(toks[p], value(toks[p++]) + (t === '++' ? 1 : -1))
     if (t === '-') return -atom()
     if (t === '+') return atom()
     if (t === '!') return atom() ? 0 : 1
     if (t === '~') return ~atom()
-    if (t !== undefined && /^\d/.test(t)) return t.startsWith('0x') ? parseInt(t, 16) : /^0\d/.test(t) ? parseInt(t, 8) : Number(t)
-    if (t !== undefined && /^[A-Za-z_]/.test(t)) {
-      const v = get(t).trim()
-      return /^-?\d+$/.test(v) ? Number(v) : v && v !== t ? arith(v, get) : 0
+    if (t !== undefined && /^\d/.test(t)) {
+      const base = /^(\d+)#(\w+)$/.exec(t)
+      return base ? parseInt(base[2], Number(base[1])) : t.startsWith('0x') ? parseInt(t, 16) : /^0\d/.test(t) ? parseInt(t, 8) : Number(t)
     }
-    throw new SyntaxErr(`${src}: syntax error: operand expected`)
+    if (name(t)) {
+      const v = value(t)
+      if (toks[p] === '++' || toks[p] === '--') put(t, v + (toks[p++] === '++' ? 1 : -1))
+      return v
+    }
+    throw bad('syntax error: operand expected')
   }
   const binary = (min: number): number => {
     let a = atom()
     for (let op = toks[p]; op in prec && prec[op] >= min; op = toks[p]) {
       p++
-      const b = binary(op === '**' ? prec[op] : prec[op] + 1)
-      if ((op === '/' || op === '%') && b === 0) throw new SyntaxErr(`${src}: division by 0 (error token is "0")`)
-      const f: Record<string, () => number | boolean> = {
-        '||': () => a || b ? 1 : 0, '&&': () => a && b ? 1 : 0, '|': () => a | b, '^': () => a ^ b, '&': () => a & b, '==': () => a === b, '!=': () => a !== b,
-        '<': () => a < b, '>': () => a > b, '<=': () => a <= b, '>=': () => a >= b, '<<': () => a << b, '>>': () => a >> b,
-        '+': () => a + b, '-': () => a - b, '*': () => a * b, '/': () => Math.trunc(a / b), '%': () => a % b, '**': () => a ** b,
-      }
-      a = Number(f[op]())
+      a = apply(op, a, binary(op === '**' ? prec[op] : prec[op] + 1))
     }
     return a
   }
-  const ternary = (): number => {
+  const assign = (): number => {
+    const [t, op] = [toks[p], toks[p + 1]]
+    if (name(t) && op !== undefined && /^(=|[-+*/%&|^]=|<<=|>>=)$/.test(op)) {
+      p += 2
+      const v = assign()
+      return put(t, op === '=' ? v : apply(op.slice(0, -1), value(t), v))
+    }
     const c = binary(1)
     if (toks[p] !== '?') return c
     p++
-    const a = ternary()
-    if (toks[p++] !== ':') throw new SyntaxErr(`${src}: syntax error: \`:' expected for conditional expression`)
-    const b = ternary()
+    const a = assign()
+    if (toks[p++] !== ':') throw bad("syntax error: `:' expected for conditional expression")
+    const b = assign()
     return c ? a : b
   }
+  const comma = (): number => {
+    let v = assign()
+    while (toks[p] === ',') v = (p++, assign())
+    return v
+  }
   if (!toks.length) return 0
-  const v = ternary()
-  if (p < toks.length) throw new SyntaxErr(`${src}: syntax error in expression (error token is "${toks.slice(p).join('')}")`)
+  const v = comma()
+  if (p < toks.length) throw bad(`syntax error in expression (error token is "${toks.slice(p).join('')}")`)
   return v
 }
+
+/** 语法树写回命令行，jobs 和 type 用 */
+export function unparse(n: Node, pad = ''): string {
+  const redirs = (r: Redir[]) => r.map((x) => ` ${x.fd === (x.op.startsWith('<') ? 0 : 1) || x.op.startsWith('&') ? '' : x.fd}${x.op}${x.op === '>&' ? '' : ' '}${x.op === '<<' ? 'EOF' : x.target}`).join('')
+  const list = (l: List, p: string) => l.map((x, i) => `${i ? (x.op === ';' ? '\n' + p : ` ${x.op} `) : p}${pipe(x.pipe, p)}${x.bg ? ' &' : l[i + 1] && l[i + 1].op !== ';' ? '' : ';'}`).join('')
+  const pipe = (x: Pipeline, p: string) => (x.neg ? '! ' : '') + x.cmds.map((c) => unparse(c, p)).join(' | ')
+  const inner = pad + '    '
+  const flat = (l: List) => list(l, '').replace(/;$/, '')
+  switch (n.k) {
+    case 'simple':
+      return [...n.assigns.map((a) => `${a.name}${a.sub === undefined ? '' : `[${a.sub}]`}${a.add ? '+' : ''}=${a.raw}`), ...n.words].join(' ') + redirs(n.redirs)
+    case 'cond':
+      return `[[ ${n.items.join(' ')} ]]` + redirs(n.redirs)
+    case 'sub':
+      return `( ${flat(n.body)} )` + redirs(n.redirs)
+    case 'group':
+      return `{ \n${list(n.body, inner)}\n${pad}}` + redirs(n.redirs)
+    case 'if':
+      return n.arms.map(([c, b], i) => `${i ? 'elif' : 'if'} ${flat(c)}; then\n${list(b, inner)}\n${pad}`).join('') + (n.other ? `else\n${list(n.other, inner)}\n${pad}` : '') + 'fi' + redirs(n.redirs)
+    case 'for':
+      return `${n.pick ? 'select' : 'for'} ${n.name}${n.words ? ' in ' + n.words.join(' ') : ''};\n${pad}do\n${list(n.body, inner)}\n${pad}done` + redirs(n.redirs)
+    case 'cfor':
+      return `for ((${n.init};${n.cond};${n.step}))\n${pad}do\n${list(n.body, inner)}\n${pad}done` + redirs(n.redirs)
+    case 'while':
+      return `${n.until ? 'until' : 'while'} ${flat(n.cond)}; do\n${list(n.body, inner)}\n${pad}done` + redirs(n.redirs)
+    case 'case':
+      return `case ${n.word} in \n${n.arms.map((a) => `${inner}${a.pats.join(' | ')})\n${list(a.body, inner + '    ')}\n${inner};;`).join('\n')}\n${pad}esac` + redirs(n.redirs)
+    case 'func':
+      return `${n.name} () \n${pad}${unparse(n.body, pad)}`
+  }
+}
+export const unparseList = (l: List): string => l.map((x, i) => (i ? ` ${x.op} ` : '') + (x.pipe.neg ? '! ' : '') + x.pipe.cmds.map((c) => unparse(c)).join(' | ')).join('')

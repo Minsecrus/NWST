@@ -106,7 +106,7 @@ const VH = 992 // 每度 16 像素，方位 ±50°，仰角 -28°..34°
 const EL = (d: number) => (34 - d) * 16
 const AZ = (d: number) => (d + 50) * 16
 
-/** 东图四楼往外看：树冠、旧教学楼的坡屋顶。天际线上什么也没有。 */
+/** 东图四楼往外看：树冠、旧教学楼的坡屋顶、老水塔，再远是鸡笼山。没有 2022 年以后才有的新科研楼。 */
 async function outside() {
   const [c, x] = canvas(VW, VH)
   const r = rng(2014)
@@ -152,6 +152,21 @@ async function outside() {
       x.fill()
     }
   }
+  // 鸡笼山，两层，隔着空气发蓝
+  const ridge = (peaks: [number, number, number][], base: number, color: string) => {
+    x.fillStyle = color
+    x.beginPath()
+    x.moveTo(0, EL(-2))
+    for (let u = 0; u <= VW; u += 4) {
+      const az = u / 16 - 50
+      const h = peaks.reduce((m, [c, w, e]) => m + e * Math.exp(-(((az - c) / w) ** 2)), base) + 0.09 * Math.sin(az * 2.3) + 0.05 * Math.sin(az * 5.9 + 1)
+      x.lineTo(u, EL(h))
+    }
+    x.lineTo(VW, EL(-2))
+    x.fill()
+  }
+  ridge([[19, 11, 4.6], [-6, 9, 2.4], [40, 12, 2.6]], 0.8, '#a2b5c6')
+  ridge([[4, 10, 2.2], [31, 9, 2.7], [-30, 14, 1.9]], 0.5, '#8fa2af')
   // 远处一线树和雾
   for (let i = 0; i < 90; i++) tree(r() * VW, EL(-0.6 + r() * 0.8), 26 + r() * 26, 0.55, 26, 0.12, 1.25)
   x.fillStyle = 'rgba(214,221,222,.42)'
@@ -211,6 +226,35 @@ async function outside() {
   house(-44, -21, -2.6, -0.4, '#a79c8b', '#6d6964', 3, 40, 12)
   house(-3, 11, -0.9, 0.9, '#a89a88', '#77706a', 3, 40, 9)
   house(26, 47, -0.8, 1.6, '#9c705c', '#7f4c3f', 3, 44, 11)
+  // 老水塔：一根筒，顶上一只上宽下窄的水柜
+  const tower = (az: number) => {
+    const c = AZ(az)
+    const g = x.createLinearGradient(c - 26, 0, c + 26, 0)
+    g.addColorStop(0, '#bcb3a4')
+    g.addColorStop(0.45, '#a3998a')
+    g.addColorStop(1, '#7d7468')
+    x.fillStyle = g
+    x.fillRect(c - 9, EL(7.4), 18, 180)
+    x.beginPath()
+    x.moveTo(c - 10, EL(7.2))
+    x.lineTo(c - 25, EL(8.2))
+    x.lineTo(c - 25, EL(10))
+    x.lineTo(c + 25, EL(10))
+    x.lineTo(c + 25, EL(8.2))
+    x.lineTo(c + 10, EL(7.2))
+    x.fill()
+    x.beginPath()
+    x.moveTo(c - 28, EL(9.95))
+    x.lineTo(c, EL(10.9))
+    x.lineTo(c + 28, EL(9.95))
+    x.fillStyle = '#8b8174'
+    x.fill()
+    x.fillStyle = 'rgba(60,52,44,.45)'
+    x.fillRect(c - 25, EL(8.25), 50, 2)
+    for (const k of [-15, 0, 15]) x.fillRect(c + k - 2.5, EL(9.3), 5, 7)
+    x.fillRect(c + 5, EL(7.2), 1.4, 170)
+  }
+  tower(12.6)
   await nap(0)
   for (let i = 0; i < 26; i++) tree(r() * VW, EL(-5 - r() * 2.5), 62 + r() * 40, 0.72, 330, 0.16, 1.05)
   x.fillStyle = 'rgba(208,216,220,.16)'

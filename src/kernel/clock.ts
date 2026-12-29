@@ -2,7 +2,8 @@
 const EPOCH = Date.UTC(2026, 8, 20, 16, 0) // 北京时间 2026-09-21 00:00
 const DAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 
-export const T = (day: 1 | 2 | 3 | 4 | 5, hm: string) => {
+export type Day = 1 | 2 | 3 | 4 | 5 | 6 | 7
+export const T = (day: Day, hm: string) => {
   const [h, m] = hm.split(':').map(Number)
   return (day - 1) * 1440 + h * 60 + m
 }

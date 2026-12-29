@@ -1,4 +1,5 @@
 import type { Io, Program } from '../term'
+import type { Box } from './box'
 
 export interface FileInit {
   content: string
@@ -10,6 +11,10 @@ export interface FileInit {
 }
 export interface Stat {
   type: 'file' | 'dir'
+  /** 符号链接指向哪里。只有 lstat 会给 */
+  link?: string
+  /** 硬链接数 */
+  links?: number
   mode: number
   mtime: Date
   owner: string
@@ -21,6 +26,9 @@ export interface Vfs {
   write(path: string, content: string, opts?: { append?: boolean; mode?: number; mtime?: Date; owner?: string }): void
   list(path: string): string[]
   stat(path: string): Stat | null
+  /** 同 stat，但最后一段是符号链接时不跟过去 */
+  lstat(path: string): Stat | null
+  link(target: string, path: string, soft: boolean): void
   mkdir(path: string, recursive?: boolean): void
   remove(path: string, recursive?: boolean): void
   rename(from: string, to: string): void
@@ -55,10 +63,20 @@ export interface ShellOpts {
   cmds?: Record<string, Cmd>
   /** 只允许这些命令（只读运维账号用） */
   allow?: string[]
+  /** 缺省是 Freeshell 那台 */
+  box?: Box
+  /** 这台机器上没装的 */
+  without?: string[]
   /** 自定义提示符 */
   prompt?(sh: Shell): string
   /** 每条命令执行完的回调，剧情和截屏靠它 */
   onRun?(line: string, output: string, code: number): void
+  /** 全屏程序（less、vim）每画一屏报告一次屏幕上的字，截屏和线索也靠它 */
+  onScreen?(line: string, text: string): void
+  /** 扫了别人的端口或网段 */
+  onScan?(target: string): void
+  /** nc 接上 10.4.0.2:4102 */
+  dial?(io: Io): Promise<unknown>
   /** 游戏内时间 */
   now?(): Date
 }

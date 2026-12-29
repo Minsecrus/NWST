@@ -1,5 +1,5 @@
 import { T } from '@/kernel/clock'
-import { at, cap, card, f, flag, has, net, open, pause, pic, say, sys, type Beat } from './kit'
+import { at, cap, card, f, flag, has, net, open, past, pause, pic, say, sys, type Beat } from './kit'
 import { boardShot, sheetB, sheetC } from './story'
 
 /** 剧情节拍。每条只触发一次，按顺序检查。 */
@@ -14,11 +14,13 @@ export const beats: Beat[] = [
       ...say('group', 'qinghe', '出来了吗？'),
       ...say('group', 'mingche', '？早出来了，在三教上课呢'),
       ...say('group', 'qinghe', '那就好～我建这个群就是想，人多一起去说，比较好退掉'),
+      ...(f(s, 'cache') ? [...say('group', 'mingche', '你也清缓存了没', '我清了，它还在，而且感觉加载更快了'), flag('said:cache')] : []),
       ...say('group', 'mingche', '哪步卡住了就在群里直接问，别自己闷头查'),
       ...say('group', 'mingche', '选课人数写的 4 / 4，还差一个没找到'),
       ...(f(s, 'learn.asked')
         ? say('group', 'mingche', '蓝鲸讨论区里那个沈念应该就是第四个。你回她一句，把群号发过去，884102')
         : say('group', 'mingche', '茶馆没人回了。蓝鲸那门课底下有个讨论区，你去看看，有人的话把群号发过去，884102')),
+      ...say('qinghe', 'qinghe', '刚加的群～我是清和，住东区 228 旁边那片老宿舍，你住哪边呀'),
     ],
   },
   {
@@ -30,7 +32,7 @@ export const beats: Beat[] = [
       ...say('group', 'qinghe', '人齐啦！那我们周四就一起当没这节课，好不好？'),
       ...say('group', 'mingche', '旷课算缺勤吧，两个学分呢'),
       ...(f(s, 'shared')
-        ? say('group', 'mingche', '不急着退，行舟查到课名了，在上面那张截图里')
+        ? say('group', 'mingche', s.chats.group.some((m) => m.shot?.tag === 'course2014') ? '不急着退，行舟查到课名了，在上面那张截图里' : '不急着退，行舟查到课名了，叫什么控制论')
         : [
             ...say('group', 'shennian', '先弄清楚这是什么课。谁查到东西了？'),
             ...say('group', 'mingche', '行舟你那边呢？截个图发群里，工具栏上那个相机'),
@@ -45,6 +47,12 @@ export const beats: Beat[] = [
       ...say('group', 'mingche', '十二年前的课，排到我们头上？', '那 4102 呢？咱学校有四教吗'),
       ...say('group', 'qinghe', '没有吧，一二三五。很多学校都忌讳四的'),
       ...say('group', 'shennian', '没有的楼，不会有教室号。'),
+      ...past('square', 1, '18:47', '郭宇航', '3B 找到了，在 3A 和 3C 中间那个洞里'),
+      ...past('square', 1, '18:49', '韦立', '那叫连廊'),
+      ...past('square', 1, '22:10', '钟琳', '有没有人数分第三次作业第 7 题做出来了，求个思路，不是答案'),
+      ...past('square', 1, '22:31', '林可欣', '先证有界。我只会这一句'),
+      ...past('square', 2, '08:02', '韦立', '早八，全班到了一半，老师说看见的都是真爱'),
+      ...past('square', 2, '11:52', '林可欣', '东区二楼鲜肉月饼限购四个，有没有人跟我拼单'),
       at(2, '12:20'),
       cap(2, '17:40'),
       pause(1200),
@@ -61,9 +69,9 @@ export const beats: Beat[] = [
   // ————— 周二，两条线
   {
     id: 'grid',
-    when: (s) => f(s, 'grid'),
+    when: (s) => f(s, 'grid') && s.fired.includes('shared') && !f(s, 'ops'),
     run: (s) => [
-      ...say('group', 'mingche', 'M04……中心绿地的东北角？那边就一片草坪啊', '我吃完饭骑过去看看'),
+      ...say('group', 'mingche', 'M04……中心绿地的东北角？那边就一片草坪啊', s.clock < T(2, '19:30') ? '我吃完饭骑过去看看' : '我骑过去看一眼，反正也睡不着'),
       ...say('group', 'qinghe', '你一个人去吗？拍完就走，别往里进'),
       ...(s.clock < T(2, '18:20') ? [at(2, '18:20'), cap(2, '19:10')] : [at(2, '20:50'), cap(2, '23:30')]),
       pause(1500),
@@ -81,7 +89,7 @@ export const beats: Beat[] = [
   },
   {
     id: 'book',
-    when: (s) => f(s, 'shared') && s.clock >= T(2, '12:20') && (f(s, 'plate') || has(s, 'memo')),
+    when: (s) => s.fired.includes('shared') && !f(s, 'ops') && s.clock >= T(2, '12:20') && (f(s, 'plate') || has(s, 'memo')),
     run: () => [
       pic('shennian', 'shennian', 'shelf'),
       ...say('shennian', 'shennian', '我下课去了东图四楼。O231 这一格没有那本书。', '你查一下它的馆藏状态。'),
@@ -92,7 +100,7 @@ export const beats: Beat[] = [
   {
     id: 'lab0',
     // 看完照片先留一段空，让玩家去查用电；翻到备忘、查到用电，或者逛了一阵之后再下发
-    when: (s) => f(s, 'shared') && s.fired.includes('book') && (has(s, 'memo') || f(s, 'got.energy') || f(s, 'got.job') || s.clock >= T(2, '18:50')),
+    when: (s) => s.fired.includes('book') && !f(s, 'ops') && (has(s, 'memo') || f(s, 'got.energy') || f(s, 'got.job') || s.clock >= T(2, '18:50')),
     run: () => [
       at(2, '19:30'),
       cap(2, '23:30'),
@@ -112,7 +120,7 @@ export const beats: Beat[] = [
   },
   {
     id: 'seed',
-    when: (s) => f(s, 'seedTold'),
+    when: (s) => f(s, 'seedTold') && s.fired.includes('lab0') && !f(s, 'ops'),
     run: (s) => [
       ...say('group', 'qinghe', '我跟行舟的一样呀，7C8E'),
       ...say('group', 'mingche', '我是 7C3E 啊'),
@@ -122,7 +130,7 @@ export const beats: Beat[] = [
   },
   {
     id: 'sheets',
-    when: (s) => f(s, 'sheetSent') && f(s, 'seedTold') && s.fired.includes('seed'),
+    when: (s) => f(s, 'sheetSent') && f(s, 'seedTold') && s.fired.includes('seed') && !f(s, 'ops'),
     run: () => [
       card('group', 'mingche', sheetB()),
       card('group', 'shennian', sheetC()),
@@ -155,6 +163,8 @@ export const beats: Beat[] = [
     eager: true,
     when: (s) => f(s, 'ops'),
     run: () => [
+      ...past('square', 2, '19:20', '郭宇航', '体测在国庆后第一周，学长说现在开始跑也来不及了'),
+      ...past('square', 2, '21:44', '韦立', '东图九点以后居然还有位置，四楼'),
       at(3, '00:32'),
       cap(3, '01:40'),
       pause(4000),
@@ -176,8 +186,17 @@ export const beats: Beat[] = [
   },
   {
     id: 'pact',
-    when: (s) => f(s, 'batchTold'),
-    run: () => [
+    when: (s) => f(s, 'batchTold') && f(s, 'truth'),
+    run: (s) => [
+      // 一直没报过格号的，明彻自己去看过了
+      ...(f(s, 'plate')
+        ? []
+        : [
+            ...say('three', 'mingche', '对了，备忘里那个 M04 我晚上骑过去看了，在中区草坪，里头有个排风亭'),
+            pic('three', 'mingche', 'plate'),
+            ...say('three', 'mingche', '口子锁着，底下嗡嗡响'),
+            flag('plate'),
+          ]),
       ...say('three', 'mingche', '所以躲得掉我们，躲不掉后面那三个', '十月一号，国庆。学校里一个人都没有'),
       ...say('three', 'shennian', '三个大一的，被叫去一个没人知道的地下室。'),
       ...say('three', 'mingche', '……去。'),
@@ -185,6 +204,11 @@ export const beats: Beat[] = [
       ...say('three', 'mingche', '你？去大厅？当面说？'),
       ...say('three', 'shennian', '我今晚先练一下怎么开口。'),
       pause(1500),
+      ...past('square', 3, '09:55', '钟琳', '谁把伞落在 5201 了，蓝色格子的，挂在讲台边上'),
+      at(3, '12:10'),
+      ...say('group', 'qinghe', '大家吃饭了吗～', '周四晚上有别的安排没有呀，要不一起去看电影'),
+      ...say('group', 'mingche', '再说吧，力学作业还没写'),
+      pause(1200),
       at(3, '16:10'),
       cap(3, '18:00'),
       ...say('three', 'shennian', '约好了，周四晚上七点。师傅说这单他看见过，以为没人管。', '授权书我写好了，签了我的名字。你们也签。'),
@@ -192,6 +216,13 @@ export const beats: Beat[] = [
       sys('three', '沈念把你的签名合并进了联合授权书'),
       flag('ticketBooked'),
       flag('pact'),
+      ...past('square', 3, '18:20', '郭宇航', '3B 我终于走明白了'),
+      ...past('square', 3, '18:21', '韦立', '恭喜，听说下周换教室'),
+      ...past('square', 4, '10:40', '林可欣', '社团招新是这周末吧，东图前面那个广场'),
+      at(4, '12:20'),
+      ...say('group', 'qinghe', '今天都早点回宿舍好不好'),
+      pause(1500),
+      ...past('square', 4, '17:00', '钟琳', '赶高铁的出发了，大家中秋快乐'),
       at(4, '17:40'),
       cap(4, '18:40'),
       pause(2500),
@@ -309,12 +340,21 @@ export const beats: Beat[] = [
   {
     id: 'end-group',
     when: (s) => f(s, 'ending') && (f(s, 'home') || f(s, 'timeout')),
-    run: () => [
+    run: (s) => [
       ...say('three', 'mingche', '月亮好大。明天中秋', '食堂一楼九点半关门'),
       ...say('three', 'shennian', '现在九点十分。'),
       ...say('three', 'mingche', '跑？'),
       ...say('three', 'shennian', '跑。'),
+      ...(f(s, 'ending') === 'HALT' ? [sys('group', '许清和已退出群聊')] : []),
       flag('done'),
+    ],
+  },
+  // 方老师自己来跟进
+  {
+    id: 'fang',
+    when: (s) => s.clock >= T(2, '15:00') && !f(s, 'warned') && !f(s, 'ending') && s.net === 'wlan',
+    run: (s) => [
+      ...past('counselor', 2, '15:00', 'counselor', '中秋离校的同学，周四 18:00 前把去向和返校时间发我，邮件或者这里都行。', ...(f(s, 'said:c.course') ? [] : ['你那门课教务回了吗？'])),
     ],
   },
   {

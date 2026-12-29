@@ -7,14 +7,14 @@ const KINDS = {
 } as const
 export type NetErrorKind = keyof typeof KINDS
 
-export function NetError({ kind, host }: { kind: NetErrorKind; host: string }) {
+export function NetError({ kind, host, onReload = game().reload }: { kind: NetErrorKind; host: string; onReload?(): void }) {
   const [title, text, code] = KINDS[kind]
   return (
     <div className="neterr">
       <h1>{title}</h1>
       <p>{text(host)}</p>
       <code>{code}</code>
-      <button onClick={() => game().reload()}>重新加载</button>
+      <button onClick={() => onReload()}>重新加载</button>
     </div>
   )
 }

@@ -1,9 +1,46 @@
+.mirrors-app { container-type: inline-size; height: 100%; }
+.mirrors-app .m-top input[type] { width: 210px; }
 .m table.mirrors { font-family: var(--mono); font-size: 15px; }
 .m .mirrors th, .m .mirrors td { padding: 7px 0;  }
 .m .mirrors td:last-child, .m .mirrors th:last-child { color: var(--ink-2); text-align: right; }
 .m a.mirrors-dim { color: #98a39e; }
-.mirrors-dir { font: 14px/1.9 var(--mono); margin-top: 26px; }
 .mirrors-nginx { min-height: 100%; background: #fff; padding: 8px; font-family: 'Times New Roman', serif; color: #000; text-align: center; }
 .mirrors-nginx h1 { font-size: 32px; line-height: 1.2; padding: 13px 0; margin: 0 0 8px; }
 .mirrors-nginx hr { border: 1px inset #999; }
 .mirrors-nginx p { font-size: 16px; margin: 0; }
+.m .mirrors-dir { margin-top: 24px; font-size: 14px; }
+.m .mirrors-dir td { padding: 4px 24px 4px 0; border: 0; white-space: nowrap; }
+.m .mirrors-dir td:first-child { width: 100%; white-space: normal; overflow-wrap: anywhere; }
+.m .mirrors-dir td:nth-child(2) { color: var(--ink-2); }
+.m .mirrors-dir td:last-child { padding-right: 0; }
+.mirrors-app h1 { font-size: 22px; overflow-wrap: anywhere; }
+.mirrors-of { color: var(--ink-2); margin: 6px 0 16px; }
+.mirrors-text { white-space: pre-wrap; overflow-wrap: anywhere; font-variant-ligatures: none; }
+.mirrors-tabs { display: flex; gap: 22px; margin-bottom: 12px; }
+.m .mirrors-tabs a { color: var(--ink-2); }
+.m .mirrors-tabs a[aria-current] { color: var(--ink); font-weight: 600; }
+.m .mirrors-status { font-size: 14px; font-variant-ligatures: none; }
+.m .mirrors-status th, .m .mirrors-status td { padding: 7px 18px 7px 0; }
+.m .mirrors-status td:last-child, .m .mirrors-status th:last-child { padding-right: 0; white-space: nowrap; }
+.m .mirrors-status td:nth-child(-n+4) { white-space: nowrap; }
+.m .mirrors-status td:nth-child(5) { overflow-wrap: anywhere; }
+.mirrors-iso { display: grid; grid-template-columns: 130px minmax(0, 1fr); gap: 40px; }
+.mirrors-iso li { padding: 4px 0; }
+.m .mirrors-iso li a { color: var(--ink-2); }
+.m .mirrors-iso li a[aria-current] { color: var(--ink); font-weight: 650; }
+.mirrors-iso label { margin-right: 22px; white-space: nowrap; }
+.mirrors-iso pre { font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+.mirrors-tops { margin-bottom: 18px; font: 17px/1.9 var(--mono); }
+.mirrors-found { font: 14px/1.9 var(--mono); overflow-wrap: anywhere; font-variant-ligatures: none; }
+
+@container (max-width: 760px) {
+  .mirrors-app .m-top > div { flex-wrap: wrap; gap: 0 18px; padding: 10px 24px; }
+  .mirrors-app .m-top nav { min-height: 40px; }
+  .mirrors-app .m-top form { width: 100%; }
+  .mirrors-app .m-top input[type] { width: 100%; }
+  .m .mirrors-status:not(.mirrors-log) td:nth-child(4), .m .mirrors-status:not(.mirrors-log) th:nth-child(4),
+  .m .mirrors-status:not(.mirrors-log) td:nth-child(5), .m .mirrors-status:not(.mirrors-log) th:nth-child(5) { display: none; }
+  .m .mirrors-dir td:nth-child(2) { display: none; }
+  .mirrors-iso { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .mirrors-iso > ul { display: flex; flex-wrap: wrap; gap: 0 18px; }
+}

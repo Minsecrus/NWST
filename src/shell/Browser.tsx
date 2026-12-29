@@ -1,17 +1,46 @@
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { clockText } from '@/kernel/clock'
 import { LAB } from '@/kernel/facts'
 import { curUrl, game, useGame } from '@/kernel/store'
 import { parseUrl } from '@/kernel/url'
-import { BOOKMARKS } from '@/sites/registry'
+import { bookmarks } from '@/world/marks'
 import { Logo } from '@/ui/logo'
 import { toggleSound, useSound } from '@/music'
 import { onCacheCleared } from '@/story/story'
 import * as Icon from '@/ui/icons'
 import { Drawer } from './Drawer'
+import { Context } from './Context'
+import { closeTab, moveTab, shortcuts } from './keys'
+import { Omnibox } from './Omnibox'
 import { Page } from './Page'
+import { usePrefs, zoomBy } from './prefs'
+import { Safe } from './Safe'
+import { Saved } from './Saved'
+import { Toasts } from './Toasts'
 import { ChatPanel } from './chat/ChatPanel'
 import { drag, WindowButtons } from './frame'
+
+/** 按住标签页左右拖，越过谁就和谁换位置 */
+function grab(id: string, x0: number) {
+  game().activate(id)
+  let moving = false
+  const move = (e: MouseEvent) => {
+    if (!moving && Math.abs(e.clientX - x0) < 8) return
+    moving = true
+    const all = [...document.querySelectorAll<HTMLElement>('.tab')]
+    const at = all.findIndex((el) => {
+      const r = el.getBoundingClientRect()
+      return e.clientX >= r.left && e.clientX < r.right
+    })
+    if (at >= 0 && all[at].dataset.tab !== id) moveTab(id, at)
+  }
+  const up = () => {
+    window.removeEventListener('mousemove', move)
+    window.removeEventListener('mouseup', up)
+  }
+  window.addEventListener('mousemove', move)
+  window.addEventListener('mouseup', up)
+}
 
 function Tabs() {
   const tabs = useGame((s) => s.tabs)
@@ -23,12 +52,14 @@ function Tabs() {
     <div className="tabs" {...drag}>
       <div className="tabs-strip" role="tablist" {...drag}>
         {tabs.map((t) => (
-          <div key={t.id} className="tab" role="tab" aria-selected={t.id === active} onMouseDown={(e) => (e.button === 1 ? game().closeTab(t.id) : game().activate(t.id))}>
+          <div key={t.id} className={t.pin ? 'tab pin' : 'tab'} role="tab" data-tab={t.id} aria-selected={t.id === active} title={t.title || curUrl(t)} onMouseDown={(e) => (e.button === 1 ? closeTab(t.id) : e.button === 0 && grab(t.id, e.clientX))}>
             <Logo host={parseUrl(curUrl(t)).host} />
             <span>{t.title || curUrl(t) || '新标签页'}</span>
-            <button aria-label="关闭标签页" onMouseDown={(e) => e.stopPropagation()} onClick={() => game().closeTab(t.id)}>
-              <Icon.Close />
-            </button>
+            {!t.pin && (
+              <button aria-label="关闭标签页" onMouseDown={(e) => e.stopPropagation()} onClick={() => closeTab(t.id)}>
+                <Icon.Close />
+              </button>
+            )}
           </div>
         ))}
         <button className="tab-new" aria-label="新标签页" onClick={() => game().open('')}>
@@ -54,29 +85,11 @@ function Tabs() {
 
 function Menu() {
   const [open, setOpen] = useState(false)
-  const file = useRef<HTMLInputElement>(null)
+  const host = useGame((s) => parseUrl(curUrl(s.tabs.find((t) => t.id === s.active)!)).host)
+  const zoom = usePrefs().zoom[host] ?? 100
   const pick = (f: () => void) => () => {
     setOpen(false)
     f()
-  }
-  const save = () => {
-    const blob = new Blob([localStorage.getItem('nwst-save') ?? ''], { type: 'application/json' })
-    const a = document.createElement('a')
-    a.href = URL.createObjectURL(blob)
-    a.download = 'nwst-save.json'
-    a.click()
-    URL.revokeObjectURL(a.href)
-  }
-  const load = async (f?: File) => {
-    if (!f) return
-    const text = await f.text()
-    try {
-      if (!JSON.parse(text).state?.tabs) return
-    } catch {
-      return
-    }
-    localStorage.setItem('nwst-save', text)
-    location.reload()
   }
   return (
     <div className="menu" onBlur={(e) => !e.currentTarget.contains(e.relatedTarget) && setOpen(false)}>
@@ -85,11 +98,18 @@ function Menu() {
       </button>
       {open && (
         <div className="menu-pop">
+          <button onClick={pick(() => game().open(''))}>新标签页</button>
+          <button onClick={pick(() => game().open('历史记录'))}>历史记录</button>
+          <button onClick={pick(() => game().open('下载内容'))}>下载内容</button>
+          <button onClick={pick(() => game().open('书签'))}>管理书签</button>
+          <div className="menu-zoom">
+            缩放
+            <button aria-label="缩小" onClick={() => zoomBy(-1)}>−</button>
+            <output>{zoom}%</output>
+            <button aria-label="放大" onClick={() => zoomBy(1)}>+</button>
+          </div>
           <button onClick={pick(() => (game().reload(), onCacheCleared()))}>清除浏览器缓存</button>
-          <button onClick={pick(save)}>导出存档</button>
-          <button onClick={() => file.current?.click()}>导入存档</button>
-          <button onClick={pick(() => confirm('重新开始会清空当前进度。') && game().reset())}>重新开始</button>
-          <input ref={file} type="file" accept="application/json" hidden onChange={(e) => load(e.target.files?.[0])} />
+          <button onClick={pick(() => game().open('设置'))}>设置和存档</button>
         </div>
       )}
     </div>
@@ -99,21 +119,10 @@ function Menu() {
 function Toolbar() {
   const tab = useGame((s) => s.tabs.find((t) => t.id === s.active)!)
   const url = curUrl(tab)
-  const [text, setText] = useState(url)
   const [shotAt, setShotAt] = useState(0)
-  const input = useRef<HTMLInputElement>(null)
   const drawerOpen = useGame((s) => s.drawerOpen)
   const chatOpen = useGame((s) => s.chatOpen)
-  const unread = useGame((s) => Object.values(s.unread).reduce((a, b) => a! + b!, 0))
-  useEffect(() => setText(url), [url, tab.id])
-  useEffect(() => {
-    if (!url) input.current?.focus()
-  }, [url, tab.id])
-  const submit = (e: FormEvent) => {
-    e.preventDefault()
-    if (text.trim()) game().go(text.trim())
-    input.current?.blur()
-  }
+  const unread = useGame((s) => Object.entries(s.unread).reduce((n, [c, v]) => (s.flags['dm:quiet:' + c] ? n : n + (v ?? 0)), 0))
   const shoot = () => {
     if (!url) return
     game().takeShot()
@@ -126,9 +135,7 @@ function Toolbar() {
       <button className="ib" aria-label="后退" disabled={tab.pos === 0} onClick={() => game().back()}><Icon.Back /></button>
       <button className="ib" aria-label="前进" disabled={tab.pos === tab.hist.length - 1} onClick={() => game().forward()}><Icon.Forward /></button>
       <button className="ib" aria-label="重新加载" onClick={() => game().reload()}><Icon.Reload /></button>
-      <form onSubmit={submit}>
-        <input ref={input} className="addr" value={text} onChange={(e) => setText(e.target.value)} onFocus={(e) => e.target.select()} spellCheck={false} aria-label="地址" />
-      </form>
+      <Omnibox key={tab.id} url={url} />
       <button className="ib" aria-label="截屏" title="截屏" onClick={shoot}><Icon.Camera /></button>
       <button className="ib" aria-label="截屏记录" title="截屏记录" aria-pressed={drawerOpen} onClick={() => game().set({ drawerOpen: !drawerOpen })}><Icon.Clips /></button>
       <button className="ib" aria-label="校聊" title="校聊" aria-pressed={chatOpen} onClick={() => game().set({ chatOpen: !chatOpen })}>
@@ -146,6 +153,10 @@ export function Browser() {
   const active = useGame((s) => s.active)
   const chatOpen = useGame((s) => s.chatOpen)
   const drawerOpen = useGame((s) => s.drawerOpen)
+  const acts = useGame((s) => s.acts)
+  const marks = useMemo(() => bookmarks({ acts }), [acts])
+  const { bar } = usePrefs()
+  useEffect(shortcuts, [])
   const soon = useGame((s) => !!s.flags.pact && !s.flags.ending)
   useEffect(() => {
     if (soon) void import('@/scenes/cam').then((m) => m.warmCam())
@@ -154,23 +165,26 @@ export function Browser() {
     <div className="browser">
       <Tabs />
       <Toolbar />
-      <div className="bookmarks">
-        {BOOKMARKS.map(([name, url]) => (
-          <button key={url} onClick={() => game().go(url)} onAuxClick={(e) => e.button === 1 && game().open(url)}>
+      {bar && <div className="bookmarks">
+        {marks.map(({ url, title }) => (
+          <button key={url} data-mark={url} onClick={() => game().go(url)} onAuxClick={(e) => e.button === 1 && game().open(url)}>
             <Logo host={parseUrl(url).host} />
-            {name}
+            {title}
           </button>
         ))}
-      </div>
+      </div>}
       <div className="work">
         <div className="pages">
           {tabs.map((t) => (
             <Page key={t.id} tab={t} active={t.id === active} />
           ))}
           {drawerOpen && <Drawer />}
+          <Saved />
+          <Safe><Toasts /></Safe>
         </div>
-        {chatOpen && <ChatPanel />}
+        {chatOpen && <Safe label="校聊"><ChatPanel /></Safe>}
       </div>
+      <Context />
     </div>
   )
 }

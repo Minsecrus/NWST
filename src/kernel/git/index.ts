@@ -2,7 +2,7 @@ import { lineMap, diffText, type Hunk } from './diff'
 import type { Commit, Repo } from './types'
 
 export type { Hunk, Line } from './diff'
-export type { Author, Commit, Repo, TagObject } from './types'
+export type { Author, Commit, Pack, Repo, TagObject } from './types'
 
 export const HOST = 'git.lug.nwst.edu.cn'
 
@@ -13,7 +13,7 @@ export const findRepo = (repos: Repo[], path: string) => repos.find((r) => r.pat
 export const short = (hash: string) => hash.slice(0, 7)
 export const subject = (c: Pick<Commit, 'message'>) => c.message.split('\n')[0]
 export const bodyOf = (c: Pick<Commit, 'message'>) => c.message.split('\n').slice(1).join('\n').trim()
-const time = (c: Commit) => Date.parse(c.date)
+const time = (c: Commit) => Date.parse(c.committed ?? c.date)
 
 /** 分支、标签、HEAD 或哈希前缀 → 提交哈希。带 ~ ^ 的完整写法见 cmd.ts */
 export function resolveRef(repo: Repo, ref: string): string | null {
@@ -44,7 +44,8 @@ const sameUnder = (a: Commit['tree'], b: Commit['tree'], paths: string[]) => {
 }
 
 /**
- * 从若干起点往回走，按时间倒序。给了 paths 时只留动过它们的提交，规则与 git log -- <path> 相同。
+ * 从若干起点往回走，每次取手上最新的一个，所以子提交总在父提交前面。
+ * 给了 paths 时只留动过它们的提交，规则与 git log -- <path> 相同。
  */
 export function log(repo: Repo, from: string | string[], opts: { paths?: string[]; not?: string[] } = {}): Commit[] {
   const hidden = ancestors(repo, opts.not ?? [])
@@ -53,7 +54,9 @@ export function log(repo: Repo, from: string | string[], opts: { paths?: string[
   const seen = new Set<string>()
   const todo = [from].flat()
   while (todo.length) {
-    const h = todo.pop()!
+    let at = 0
+    for (let i = 1; i < todo.length; i++) if (time(repo.commits[todo[i]]) > time(repo.commits[todo[at]])) at = i
+    const [h] = todo.splice(at, 1)
     if (seen.has(h) || hidden.has(h)) continue
     seen.add(h)
     const c = repo.commits[h]
@@ -69,12 +72,17 @@ export function log(repo: Repo, from: string | string[], opts: { paths?: string[
       todo.push(...c.parents)
     }
   }
-  return out.sort((a, b) => time(b) - time(a))
+  return out
 }
 
 export interface FileDiff {
   path: string
-  status: 'A' | 'D' | 'M'
+  /** R 只有终端里会出现 */
+  status: 'A' | 'D' | 'M' | 'R'
+  /** 改名之前叫什么 */
+  was?: string
+  /** 前后有没有执行权限 */
+  exec?: [boolean, boolean]
   /** blob 哈希，不存在的一侧为空串 */
   from: string
   to: string

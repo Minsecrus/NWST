@@ -11,7 +11,7 @@ export function Legacy({ name, nav = [], user, tools, children }: { name: string
     <div className="l">
       <div className="l-head">
         <div>
-          <Emblem size={52} />
+          <A href="www.nwst.edu.cn" aria-label="学校主页"><Emblem size={52} /></A>
           <span className="l-name">{name}</span>
           {user && <span className="l-user">{user}</span>}
         </div>

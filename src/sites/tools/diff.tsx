@@ -3,7 +3,9 @@ import { useMemo } from 'react'
 import { clockText } from '@/kernel/clock'
 import { usePageShot, useTitle } from '@/kernel/site'
 import { useGame } from '@/kernel/store'
+import { diffText } from '@/kernel/git/diff'
 import { useKept } from './kept'
+import { FromFile, Take } from './take'
 
 type Piece = { t: string; hit: boolean }
 interface Row {
@@ -78,6 +80,7 @@ function Side({ name, value, set }: { name: string; value: string; set(v: string
           {shots.map((s) => <option key={s.id} value={s.id}>{[s.title, s.student, clockText(s.at)].filter(Boolean).join('  ')}</option>)}
         </select>
       )}
+      <FromFile label={name + '，下载内容'} onPick={(t) => set(t)} />
       <textarea className="mono" aria-label={name} spellCheck={false} value={value} onChange={(e) => set(e.target.value)} />
     </div>
   )
@@ -85,10 +88,22 @@ function Side({ name, value, set }: { name: string; value: string; set(v: string
 
 const text = (c?: Row['a']) => c?.parts.map((p) => p.t).join('') ?? ''
 
+const BIG = 200_000
+/** 能直接喂给 patch 命令的格式 */
+const patch = (a: string, b: string) => {
+  const end = (s: string) => (s.endsWith('\n') ? s : s + '\n')
+  return ['--- 左侧', '+++ 右侧', ...diffText(end(a), end(b)).flatMap((h) => [`@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@`, ...h.lines.map((l) => l.op + l.text)])].join('\n') + '\n'
+}
+
 export function DiffTool() {
   const [a, setA] = useKept('diff.a', '')
   const [b, setB] = useKept('diff.b', '')
-  const rows = useMemo(() => (a && b ? compare(a, b) : []), [a, b])
+  const [loose, setLoose] = useKept('diff.loose', false)
+  const [only, setOnly] = useKept('diff.only', false)
+  // 逐字比较是平方级的，太长会卡死页面
+  const big = a.length + b.length > BIG
+  const flat = (s: string) => (loose ? s.split('\n').map((l) => l.trim().replace(/\s+/g, ' ')).filter(Boolean).join('\n') : s)
+  const rows = useMemo(() => (a && b && !big ? compare(flat(a), flat(b)) : []), [a, b, big, loose])
   const changed = rows.filter((r) => !r.same)
   useTitle('文本对比')
   usePageShot(
@@ -102,10 +117,17 @@ export function DiffTool() {
         <Side name="左侧" value={a} set={setA} />
         <Side name="右侧" value={b} set={setB} />
       </div>
+      <p className="tools-radio">
+        <label><input type="checkbox" checked={loose} onChange={(e) => setLoose(e.target.checked)} /> 不管空格和空行</label>
+        <label><input type="checkbox" checked={only} onChange={(e) => setOnly(e.target.checked)} /> 只看不一样的行</label>
+        {(a || b) && <button className="btn plain" onClick={() => (setA(b), setB(a))}>左右对调</button>}
+      </p>
+      {big && <p className="tools-bad">两边加起来超过 {BIG / 10000} 万字，网页里比不动。存成文件，用命令行的 diff -u。</p>}
+      {!!a !== !!b && <p>另一边还是空的。</p>}
       {rows.length > 0 && !changed.length && <p className="tools-verdict">两侧相同</p>}
       {changed.length > 0 && (
         <div className="tools-diff">
-          {rows.map((r, i) => (
+          {rows.map((r, i) => only && r.same ? null : (
             <div key={i} className={r.same ? undefined : 'on'}>
               {([['a', 'del'], ['b', 'ins']] as const).map(([k, Tag]) => {
                 const c = r[k]
@@ -120,6 +142,7 @@ export function DiffTool() {
           ))}
         </div>
       )}
+      {changed.length > 0 && <Take name="changes.diff" text={patch(a, b)} />}
     </>
   )
 }

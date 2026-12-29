@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { Io } from '../term'
+import { gitCmd } from '../git/cmd'
 import { machine } from './testkit'
 import { createVfs, restore, snapshot } from './vfs'
 
@@ -171,9 +172,10 @@ describe('补全', () => {
   const c = (line: string) => machine().sh.complete(line)
   it('命令名', () => {
     expect(c('unam')).toEqual({ line: 'uname ' })
-    expect(c('sha')).toEqual({ line: 'sha256sum ' })
+    expect(c('sha')).toEqual({ line: 'sha', list: ['sha1sum', 'sha256sum', 'sha384sum', 'sha512sum'] })
+    expect(c('sha2')).toEqual({ line: 'sha256sum ' })
     expect(c('xar')).toEqual({ line: 'xargs ' })
-    expect(c('un').list).toEqual(['unalias', 'uname', 'uniq', 'unset'])
+    expect(c('un').list).toEqual(['unalias', 'uname', 'uniq', 'unset', 'unxz', 'unzip'])
     expect(c('cat a.txt | hea')).toEqual({ line: 'cat a.txt | head ' })
     expect(c('x=$(hea').line).toBe('x=$(head ')
   })
@@ -192,8 +194,9 @@ describe('补全', () => {
   })
   it('cd 只补目录，git 补子命令，$ 补变量', () => {
     expect(c('cd ')).toEqual({ line: 'cd src/' })
-    expect(c('git che').list ?? c('git che').line).toEqual(['checkout', 'cherry-pick'])
-    expect(c('git stat')).toEqual({ line: 'git status ' })
+    const g = (line: string) => machine(undefined, { cmds: { git: gitCmd } }).sh.complete(line)
+    expect(g('git che').list).toEqual(['checkout', 'cherry-pick'])
+    expect(g('git stat')).toEqual({ line: 'git status ' })
     expect(c('echo $LOGN')).toEqual({ line: 'echo $LOGNAME ' })
   })
 })

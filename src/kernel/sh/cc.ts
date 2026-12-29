@@ -254,6 +254,8 @@ const INT = int(4, false, 'int')
 const UINT = int(4, true, 'unsigned int')
 const LONG = int(8, false, 'long int')
 const ULONG = int(8, true, 'long unsigned int')
+const LLONG = int(8, false, 'long long int')
+const ULLONG = int(8, true, 'long long unsigned int')
 const FLOAT: T = { k: 'flt', size: 4 }
 const DOUBLE: T = { k: 'flt', size: 8 }
 const ptr = (to: T): T => ({ k: 'ptr', to })
@@ -468,14 +470,22 @@ const RET: Record<string, T> = { i: INT, v: VOID, s: ptr(CHAR), p: ptr(VOID), l:
 type Native = [head: string, ret: string, f: (m: Machine, a: number[], ts: T[]) => number]
 const SPEC = /%([-+ 0#]*)(\*|\d+)?(?:\.(\*|\d+))?(?:hh|ll|[hlLzjt])?([diouxXeEfFgGcsp%])/g
 
+/** 没写 l 的整数只取低 32 位，和真的变参调用一样 */
+function narrow(spec: string, c: string, v: number): number {
+  if (!'diouxX'.includes(c) || /[lzjt]/.test(spec)) return v
+  const bits = /hh/.test(spec) ? 8 : /h/.test(spec) ? 16 : 32
+  if (Number.isSafeInteger(v) && v >= 0 && v < 2 ** (bits - 1)) return v
+  const n = BigInt(Math.trunc(v) || 0)
+  return Number('di'.includes(c) ? BigInt.asIntN(bits, n) : BigInt.asUintN(bits, n))
+}
 function format(m: Machine, fmt: string, a: number[]): string {
   const v: (string | number)[] = []
   let i = 0
-  for (const [, , w, p, c] of fmt.matchAll(SPEC)) {
+  for (const [spec, , w, p, c] of fmt.matchAll(SPEC)) {
     if (c === '%') continue
     if (w === '*') v.push(a[i++])
     if (p === '*') v.push(a[i++])
-    v.push(c === 's' ? (a[i] === 0 ? '(null)' : m.str(a[i])) : c === 'c' ? String.fromCharCode(a[i] & 255) : (a[i] ?? 0))
+    v.push(c === 's' ? (a[i] === 0 ? '(null)' : m.str(a[i])) : c === 'c' ? String.fromCharCode(a[i] & 255) : narrow(spec, c, a[i] ?? 0))
     i++
   }
   return sprintf(fmt, v)
@@ -803,7 +813,7 @@ function build(units: Unit[], m: Machine, opt: Options, diags: Diag[] = []) {
         else if (n.float) t = FLOAT
         else if (n.double) t = DOUBLE
         else if (n.short) t = int(2, u, u ? 'short unsigned int' : 'short int')
-        else if (n.long) t = u ? ULONG : LONG
+        else if (n.long) t = n.long > 1 ? (u ? ULLONG : LLONG) : u ? ULONG : LONG
         else t = u ? UINT : INT
       }
       return { t, store, seen, bare }
@@ -984,7 +994,8 @@ function build(units: Unit[], m: Machine, opt: Options, diags: Diag[] = []) {
       if (a.k === 'flt' || b.k === 'flt') return (a.k === 'flt' && a.size === 8) || (b.k === 'flt' && b.size === 8) ? DOUBLE : FLOAT
       const [x, y] = [promote(a), promote(b)] as Extract<T, { k: 'int' }>[]
       if (x.size !== y.size) return x.size > y.size ? x : y
-      return x.u ? x : y
+      if (x.u !== y.u) return x.u ? x : y
+      return x.name.startsWith('long long') ? x : y
     }
     const fold = (e: E, ...parts: E[]): E => {
       if (!parts.every((x) => x.k)) return e
@@ -1120,13 +1131,13 @@ function build(units: Unit[], m: Machine, opt: Options, diags: Diag[] = []) {
       for (const [spec, , w, pr, c] of f.str.matchAll(SPEC)) {
         if (c === '%') continue
         i += Number(w === '*') + Number(pr === '*')
-        const want = c === 's' ? 'char *' : 'eEfFgG'.includes(c) ? 'double' : c === 'p' ? 'void *' : /l|z/.test(spec) ? (/[ux]/.test(c) ? 'long unsigned int' : 'long int') : /[uxXo]/.test(c) ? 'unsigned int' : 'int'
+        const want = c === 's' ? 'char *' : 'eEfFgG'.includes(c) ? 'double' : c === 'p' ? 'void *' : /ll/.test(spec) ? (/[uxXo]/.test(c) ? 'long long unsigned int' : 'long long int') : /[lzjt]/.test(spec) ? (/[uxXo]/.test(c) ? 'long unsigned int' : 'long int') : /[uxXo]/.test(c) ? 'unsigned int' : 'int'
         const t = ts[i]
         if (!t) {
           warn(f.tok, `format ‘${spec}’ expects a matching ‘${want}’ argument`, '-Wformat=')
           return
         }
-        const ok = c === 's' ? t.k === 'ptr' && t.to.k === 'int' && t.to.size === 1 : c === 'p' ? t.k === 'ptr' : 'eEfFgG'.includes(c) ? t.k === 'flt' : t.k === 'int' && t.size === 8 === /l|z/.test(spec)
+        const ok = c === 's' ? t.k === 'ptr' && t.to.k === 'int' && t.to.size === 1 : c === 'p' ? t.k === 'ptr' : 'eEfFgG'.includes(c) ? t.k === 'flt' : t.k === 'int' && (t.size === 8) === /[lzjt]/.test(spec) && (t.size < 8 || /ll/.test(spec) === t.name.startsWith('long long'))
         if (!ok) warn(f.tok, `format ‘${spec}’ expects argument of type ‘${want}’, but argument ${i + 1} has type ‘${show(t.k === 'flt' ? DOUBLE : promote(t))}’`, '-Wformat=')
         i++
       }
@@ -1144,7 +1155,7 @@ function build(units: Unit[], m: Machine, opt: Options, diags: Diag[] = []) {
           const v = /^0\d/.test(body) ? parseInt(body, 8) : Number(body)
           const u = /u/.test(s)
           const hex = /^0/.test(body)
-          const t = /l/.test(s) || v > 0xffffffff ? (u ? ULONG : LONG) : v > 0x7fffffff ? (u || hex ? UINT : LONG) : u ? UINT : INT
+          const t = /ll/.test(s) ? (u ? ULLONG : LLONG) : /l/.test(s) || v > 0xffffffff ? (u ? ULONG : LONG) : v > 0x7fffffff ? (u || hex ? UINT : LONG) : u ? UINT : INT
           return { t, ev: () => v, k: true, tok }
         }
         const v = parseFloat(s)

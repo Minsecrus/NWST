@@ -159,8 +159,8 @@ export const human = (n: number) => {
   return (n < 9.95 ? (Math.ceil(n * 10) / 10).toFixed(1) : String(Math.ceil(n))) + 'KMGTPE'[u]
 }
 
-export const modeText = (dir: boolean, mode: number) => {
-  let s = dir ? 'd' : '-'
+export const modeText = (dir: boolean, mode: number, link = false) => {
+  let s = link ? 'l' : dir ? 'd' : '-'
   for (let i = 8; i >= 0; i--) s += mode & (1 << i) ? 'rwx'[(8 - i) % 3] : '-'
   if (mode & 0o1000) s = s.slice(0, 9) + (mode & 1 ? 't' : 'T')
   return s
@@ -203,14 +203,20 @@ export function sprintf(fmt: string, args: (string | number)[], next = { i: 0 })
     const pn = p === '*' ? Number(arg()) : p === undefined ? undefined : Number(p)
     const v = arg()
     let s: string
-    const num = Number(v ?? 0) || 0
-    if ('di'.includes(c)) s = String(Math.trunc(num))
-    else if (c === 'u') s = String(Math.trunc(num) >>> 0)
-    else if (c === 'o') s = (Math.trunc(num) >>> 0).toString(8)
-    else if ('xX'.includes(c)) s = (flags.includes('#') ? '0x' : '') + (Math.trunc(num) >>> 0).toString(16)
+    const num = typeof v === 'number' ? v : Number(v ?? 0) || 0
+    if ('diouxX'.includes(c)) {
+      const n = BigInt(Number.isFinite(num) ? Math.trunc(num) : 0)
+      const u = n < 0n && !'di'.includes(c) ? BigInt.asUintN(64, n) : n
+      const digits = (u < 0n ? -u : u).toString(c === 'o' ? 8 : 'xX'.includes(c) ? 16 : 10).padStart(pn ?? 1, '0')
+      s = (u < 0n ? '-' : '') + (flags.includes('#') && u ? ('xX'.includes(c) ? '0x' : c === 'o' ? '0' : '') : '') + digits
+    } else if (!Number.isFinite(num) && 'fFeEgG'.includes(c)) s = Number.isNaN(num) ? '-nan' : num < 0 ? '-inf' : 'inf'
     else if ('fF'.includes(c)) s = num.toFixed(pn ?? 6)
     else if ('eE'.includes(c)) s = num.toExponential(pn ?? 6).replace(/e([+-])(\d)$/, 'e$10$2')
-    else if ('gG'.includes(c)) s = String(Number(num.toPrecision(pn || 6)))
+    else if ('gG'.includes(c)) {
+      const p = pn === undefined ? 6 : pn || 1
+      const x = num ? Number(num.toExponential(p - 1).split('e')[1]) : 0
+      s = x < -4 || x >= p ? num.toExponential(p - 1).replace(/\.?0*e/, 'e').replace(/e([+-])(\d)$/, 'e$10$2') : num.toFixed(Math.max(0, p - 1 - x)).replace(/(\.\d*?)0+$/, '$1').replace(/\.$/, '')
+    }
     else if (c === 'p') s = num ? '0x' + num.toString(16) : '(nil)'
     else if (c === 'c') s = typeof v === 'number' ? String.fromCharCode(v) : String(v ?? '').slice(0, 1)
     else {

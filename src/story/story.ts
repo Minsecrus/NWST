@@ -3,10 +3,11 @@ import { BOARD_LINE, GROUP_NO, LAB, LAB_SHEETS, MINGCHE, PLAYER, SHENNIAN } from
 import { speed } from '@/kernel/runner'
 import { game, uid, useGame, type Save } from '@/kernel/store'
 import type { ChatId, Msg, QueueItem, Shot } from '@/kernel/types'
-import { beats } from './beats'
+import { parts } from '@/world/parts'
+import { beats as main } from './beats'
 import { on } from './events'
 import { hint, told } from './hints'
-import { AGAIN, EVIDENCE, idle, replies } from './replies'
+import { AGAIN, EVIDENCE, idle, replies, ROLL } from './replies'
 import { flag, say, sys, pause } from './kit'
 
 const old = (at: number, from: string, text: string): Msg => ({ id: uid(), from, at, text })
@@ -62,13 +63,25 @@ function onSend(chat: ChatId, msg: Msg) {
     if (!(Array.isArray(r.chat) ? r.chat.includes(chat) : r.chat === chat)) continue
     if (r.when && !r.when(s)) continue
     if (!r.match(msg, s)) continue
-    s.enqueue(r.run(msg, s))
+    s.enqueue(r.run(msg, s, chat))
     return
   }
   s.enqueue(idle(chat, msg, s))
 }
-export function sendText(chat: ChatId, text: string) {
-  onSend(chat, game().push(chat, { from: 'me', text }))
+export function sendText(chat: ChatId, text: string, quote?: Msg['quote']) {
+  onSend(chat, game().push(chat, { from: 'me', text, ...(quote ? { quote } : {}) }))
+}
+export function sendFile(chat: ChatId, file: { name: string; text: string }) {
+  onSend(chat, game().push(chat, { from: 'me', file }))
+}
+/** 撤回自己刚发的一条。别人已经看见了，就是看见了 */
+export function recall(chat: ChatId, id: string) {
+  const s = game()
+  s.set({ chats: { ...s.chats, [chat]: s.chats[chat].map((m) => (m.id === id ? { id, at: m.at, from: 'me', gone: true } : m)) } })
+  if (chat === 'group' && !s.flags['said:recall'] && !s.flags.ops) {
+    s.flag('said:recall', true)
+    s.enqueue(say('group', 'mingche', '撤回了啥'))
+  }
 }
 export function sendShot(chat: ChatId, shot: Shot) {
   onSend(chat, game().push(chat, { from: 'me', shot }))
@@ -78,7 +91,7 @@ export function onCacheCleared() {
   const s = game()
   const n = ((s.flags.cache as number) ?? 0) + 1
   s.flag('cache', n)
-  if (n === 1 && s.flags.joined && !s.flags.ending) s.enqueue([pause(1500), ...say('group', 'mingche', '我也清了缓存。它还在，而且感觉加载更快了')])
+  if (s.flags.joined && !s.flags['said:cache'] && !s.flags.ending && !s.flags.ops) s.enqueue([flag('said:cache'), pause(1500), ...say('group', 'mingche', '我也清了缓存。它还在，而且感觉加载更快了')])
 }
 
 const sheetShot = (who: { id: string }, sheet: (typeof LAB_SHEETS)[keyof typeof LAB_SHEETS]): Shot => ({
@@ -96,7 +109,7 @@ export const sheetC = () => sheetShot(SHENNIAN, LAB_SHEETS.C)
 export const boardShot = (): Shot => ({
   id: uid(),
   title: '运维黑板报 2014-11-15',
-  url: 'lug.nwst.edu.cn/servers-log/2014-11-15',
+  url: 'lug.nwst.edu.cn/servers-log/20141115-0110',
   at: game().clock,
   lines: [`${BOARD_LINE.at}  ${BOARD_LINE.who}`, BOARD_LINE.text],
   tag: 'board0110',
@@ -140,11 +153,23 @@ function answerBoard(text: string) {
 }
 on('learn:reply', (text) => answerBoard(String(text)))
 
+/** 支线跟在主线后面，主线没话说时才轮到；在现场和结局里不插话 */
+const quiet = (s: Save) => s.net === 'lab' || !!s.flags.ending || (!!s.flags.pact && !s.flags.warned)
+const allBeats = () => [...main, ...parts.flatMap((p) => p.beats ?? []).map((b) => ({ ...b, id: 'side:' + b.id, eager: false, when: (s: Save) => !quiet(s) && b.when(s) }))]
+
+/** 现实中的北京时间，周四 19:30–21:05 */
+const thursday = () => {
+  const d = new Date(Date.now() + 8 * 3600000)
+  const m = d.getUTCHours() * 60 + d.getUTCMinutes()
+  return d.getUTCDay() === 4 && m >= 1170 && m < 1265
+}
+
 /** 停太久时，队友会自己来说一句。现实时间计。 */
 const IDLE = [5, 10, 18, 26, 34].map((m) => m * 60000)
 
 export function startStory() {
   let busy = false
+  const beats = allBeats()
   const check = () => {
     if (busy) return
     busy = true
@@ -178,6 +203,11 @@ export function startStory() {
       if (!s.flags.replied && !s.flags.timeout && Date.now() - s.progressAt > 60000) s.flag('timeout', true)
       return
     }
+    // 现实里的周四晚上七点半，明彻顺口提一句
+    if (thursday() && s.flags.nian && !s.flags.ops && !s.flags['said:thursday'] && s.net === 'wlan') {
+      s.flag('said:thursday', true)
+      return s.enqueue(say('group', 'mingche', ...(s.flags.plate ? ['刚好七点半，路过中区草坪', '排风亭那边风机声大了一截'] : ['七点半了', '这见鬼的 4102 到底在哪上课啊'])))
+    }
     const h = hint(s)
     // 到了现场不该让人干等：被驳回后一分半没动静，沈念就把话说完，并把那条记录递过来
     if (s.net === 'lab') {
@@ -188,6 +218,7 @@ export function startStory() {
         s.flag('lab.nudge', k)
         s.enqueue(say('room', 'shennian', line))
       }
+      if (!s.flags['lab.rolled']) return s.flags['lab.phase'] === 'roll' ? nudge('roll', ROLL) : undefined
       if (s.flags['lab.checkout']) return s.flags['lab.quorum'] ? undefined : nudge('again', AGAIN)
       if (n === 1 && still) s.flag('lab.rejects', 2)
       else if (n > 1) nudge('evidence', EVIDENCE)

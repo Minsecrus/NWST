@@ -58,10 +58,14 @@ const range = (start: number, n: number) => (n === 1 ? String(start) : `${start}
 
 export function patch(f: FileDiff, c: Paint): string[] {
   const id = (h: string) => (h ? h.slice(0, 7) : '0000000')
-  const head = [`diff --git a/${f.path} b/${f.path}`]
-  if (f.status === 'A') head.push('new file mode 100644')
-  if (f.status === 'D') head.push('deleted file mode 100644')
-  head.push(`index ${id(f.from)}..${id(f.to)}${f.status === 'M' ? ' 100644' : ''}`)
+  const head = [`diff --git a/${f.was ?? f.path} b/${f.path}`]
+  const mode = (i: 0 | 1) => (f.exec?.[i] ? '100755' : '100644')
+  const turned = !!f.exec && f.exec[0] !== f.exec[1]
+  if (f.status === 'A') head.push(`new file mode ${mode(1)}`)
+  else if (f.status === 'D') head.push(`deleted file mode ${mode(0)}`)
+  else if (turned) head.push(`old mode ${mode(0)}`, `new mode ${mode(1)}`)
+  if (f.status === 'R') head.push('similarity index 100%', `rename from ${f.was}`, `rename to ${f.path}`)
+  else if (f.from !== f.to) head.push(`index ${id(f.from)}..${id(f.to)}${f.status === 'M' && !turned ? ' ' + mode(1) : ''}`)
   if (f.hunks.length) head.push(f.from ? `--- a/${f.path}` : '--- /dev/null', f.to ? `+++ b/${f.path}` : '+++ /dev/null')
   return [
     ...head.map((l) => c('1', l)),
@@ -84,6 +88,7 @@ export function summary(files: FileDiff[]): string {
 
 export function stat(files: FileDiff[], c: Paint, width = 80): string[] {
   if (!files.length) return []
+  files = files.map((f) => (f.was ? { ...f, path: `${f.was} => ${f.path}` } : f))
   const most = Math.max(...files.map((f) => f.add + f.del))
   const num = String(most).length
   let name = Math.max(...files.map((f) => f.path.length))

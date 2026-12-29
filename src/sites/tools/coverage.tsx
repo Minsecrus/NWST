@@ -3,6 +3,7 @@ import { GRID, rssiToMeters, SURVEY } from '@/kernel/facts'
 import { usePageShot, useSeen, useTitle } from '@/kernel/site'
 import { Backdrop, MARKS } from './backdrop'
 import { useKept } from './kept'
+import { Take } from './take'
 
 type Cells = [x: string, y: string, rssi: string]
 interface Form {
@@ -12,9 +13,11 @@ interface Form {
 }
 const BLANK: Cells = ['', '', '']
 const NUM = /[-−–]?\d+(?:\.\d+)?/g
-const num = (s: string) => {
-  const t = s.trim().replace(/[−–]/, '-')
-  return t && Number.isFinite(Number(t)) ? Number(t) : null
+/** 一格里的数。带着单位、全角数字、长一点的负号都认 */
+export const num = (s: string) => {
+  const t = s.trim().replace(/[−–－]/g, '-').replace(/[０-９．]/g, (c) => String.fromCharCode(c.charCodeAt(0) - 0xfee0))
+  const m = /^([-+]?\d+(?:\.\d+)?)\s*(?:dbm|米|m)?$/i.exec(t)
+  return m ? Number(m[1]) : null
 }
 const r1 = (v: number) => v.toFixed(1)
 
@@ -42,7 +45,7 @@ export function Coverage() {
   const n = num(form.n)
   const aps = form.aps.map((c, i) => {
     const [x, y, rssi] = c.map(num)
-    const r = rssi !== null && p0 !== null && n ? rssiToMeters(rssi, p0, n) : null
+    const r = rssi !== null && p0 !== null && n !== null && n > 0 ? rssiToMeters(rssi, p0, n) : null
     return { i: i + 1, x, y, rssi, r }
   })
   const drawn = aps.flatMap(({ i, x, y, rssi, r }) => (x !== null && y !== null ? [{ i, x, y, rssi, r }] : []))
@@ -68,8 +71,22 @@ export function Coverage() {
     setForm({ p0: got.p0 ?? form.p0, n: got.n ?? form.n, aps: next })
   }
   const field = (label: string, value: string, set: (v: string) => void, row = 0) => (
-    <input type="text" inputMode="decimal" aria-label={label} value={value} onChange={(e) => set(e.target.value)} onPaste={paste(row)} />
+    <input type="text" inputMode="decimal" aria-label={label} aria-invalid={!!value.trim() && num(value) === null} value={value} onChange={(e) => set(e.target.value)} onBlur={() => num(value) !== null && String(num(value)) !== value && set(String(num(value)))} onPaste={paste(row)} />
   )
+  // 填了但是画不出来的，说出为什么
+  const odd = [
+    form.p0.trim() && p0 === null && `P0 填的“${form.p0.trim()}”不是数`,
+    form.n.trim() && (n === null ? `n 填的“${form.n.trim()}”不是数` : n <= 0 && 'n 要大于 0，空旷的地方大约是 2'),
+    ...form.aps.flatMap((c, i) => {
+      const bad = c.find((x) => x.trim() && num(x) === null)
+      if (bad) return `第 ${i + 1} 行的“${bad.trim()}”不是数`
+      const a = aps[i]
+      if (a.rssi !== null && a.rssi > 0) return `第 ${i + 1} 行的信号强度是正的，少了负号？`
+      if (a.x !== null && a.y !== null && (a.x < 0 || a.y < 0 || a.x > W || a.y > H)) return `第 ${i + 1} 行的坐标在图外，图上是 E 0–${W}、N 0–${H}`
+      return []
+    }),
+    p0 !== null && n !== null && n > 0 && aps.some((a) => a.rssi !== null && a.rssi > p0) && '比 1 米处的 P0 还强，算出来不到 1 米',
+  ].filter(Boolean) as string[]
 
   return (
     <div className="cover-wrap"><div className="cover">
@@ -92,7 +109,12 @@ export function Coverage() {
             ))}
           </tbody>
         </table>
-        <button className="btn plain" onClick={() => setForm({ ...form, aps: [...form.aps, BLANK] })}>加一行</button>
+        <p className="tools-line">
+          <button className="btn plain" onClick={() => setForm({ ...form, aps: [...form.aps, BLANK] })}>加一行</button>
+          {form.aps.some((c) => c.some(Boolean)) && <button className="btn plain" onClick={() => setForm({ p0: '', n: '', aps: [BLANK, BLANK, BLANK] })}>清空</button>}
+        </p>
+        {odd.map((o) => <p key={o} className="tools-bad">{o}。</p>)}
+        <Take name="coverage.csv" text={drawn.some((d) => d.r !== null) ? ['AP,E,N,dBm,半径(m)', ...drawn.map((d) => [d.i, d.x, d.y, d.rssi ?? '', d.r === null ? '' : r1(d.r)].join(','))].join('\n') + '\n' : ''} />
       </div>
       <Plot aps={drawn} />
     </div></div>

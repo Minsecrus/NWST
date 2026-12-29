@@ -1,4 +1,4 @@
-import { MINGCHE, PLAYER, SHENNIAN } from '@/kernel/facts'
+import { MINGCHE, PLAYER, QINGHE, SHENNIAN } from '@/kernel/facts'
 import { STUDENTS } from '@/sites/learn/directory'
 
 export interface Member { card: string }
@@ -33,6 +33,11 @@ for (const [dept, max, n] of [['01', 156, 52], ['02', 241, 60]] as const) {
 }
 // 计院的名字与蓝鲸通讯录一致
 for (const s of STUDENTS) if (s.id !== PLAYER.id && r() < 0.3) list.push({ card: `${s.name}-${s.id}` })
+// 群里常说话的几位一定在
+for (const [n, dept, no] of [['郭宇航', '02', '0087'], ['钟琳', '02', '0143'], ['韦立', '01', '0046'], ['林可欣', '11', '']] as const) {
+  if (list.some((m) => m.card.startsWith(n + '-'))) continue
+  list.push({ card: `${n}-${STUDENTS.find((s) => s.name === n)?.id ?? `PB26${dept}${no}`}` })
+}
 list.push(
   { card: `${PLAYER.name}-${PLAYER.id}` },
   { card: `${MINGCHE.name}-${MINGCHE.id}` },
@@ -40,4 +45,6 @@ list.push(
   { card: '许清和-2616（转专业待编）' },
   { card: '方老师-计院辅导员' },
 )
-export const squareMembers = list.sort((a, b) => a.card.localeCompare(b.card, 'zh'))
+const sorted = list.sort((a, b) => a.card.localeCompare(b.card, 'zh'))
+/** 她的账号注销以后，名单里也就没有她了 */
+export const squareMembers = (gone: boolean) => (gone ? sorted.filter((m) => !m.card.startsWith(QINGHE.name)) : sorted)

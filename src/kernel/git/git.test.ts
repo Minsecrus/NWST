@@ -19,7 +19,7 @@ group('对象格式', () => {
     expect(buildTrees({}).root).toBe('4b825dc642cb6eb9a060e54bf8d69288fbee4904')
   })
   test('repos.json 里每个哈希都能重新算出来', () => {
-    expect(repos).toHaveLength(6)
+    expect(repos.length).toBeGreaterThan(5)
     for (const r of repos) {
       for (const [h, text] of Object.entries(r.blobs)) expect(hashObject('blob', text)).toBe(h)
       for (const c of Object.values(r.commits)) expect(hashObject('commit', commitText(c, buildTrees(c.tree).root))).toBe(c.hash)

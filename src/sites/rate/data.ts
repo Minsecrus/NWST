@@ -1,11 +1,15 @@
 import { BOOK, COURSE, LIN } from '@/kernel/facts'
 
+/** 推荐、给分、作业量，各 1–5。作业量越大越多 */
+export type Score = [number, number, number]
 export interface Review {
   who: string
   at: string
   /** 多位老师开同一门课时注明 */
   teacher?: string
   text: string
+  /** 2018 年以前的点评没有打分 */
+  score?: Score
 }
 
 export interface Course {
@@ -351,7 +355,7 @@ const TEXT = `
 - third absence|2025-01-06|@冯婧 我就是缺了三次那个。第二次的时候她发过邮件提醒，我没看邮箱。
 
 # PE1001||体育（一）|体育教学部|仇大勇、武建军
-> 必修。太极拳加跑步，打卡别攒到最后。
+> 必修，第一学期就分项目。跑步和打卡人人都有，别攒到最后。
 - 野马分鬃|2019-12-25|@仇大勇 仇老师的口令：“慢。再慢。你们赶着去哪里？”
 - 一千米|2021-12-27|@武建军 1000 米 4 分 10 秒，跑完看见了太奶奶。
 - 打卡战士|2023-12-24|@仇大勇 课外锻炼要刷够 36 次，十二月操场晚上九点全是补次数的人，像春运。

@@ -1,4 +1,4 @@
-import { game, useGame } from './store'
+import { curUrl, game, useGame } from './store'
 import type { ChatId, PersonId, QueueItem } from './types'
 
 /** 开发与自动试玩时可调快，正式版恒为 1 */
@@ -44,9 +44,13 @@ function apply(q: QueueItem) {
     case 'shot':
       g.set({ shots: [q.shot, ...g.shots] })
       break
-    case 'open':
-      g.open(q.url)
+    case 'open': {
+      // 已经开着这一页就切过去，不再开第二个
+      const t = g.tabs.find((x) => curUrl(x) === q.url)
+      if (t) g.activate(t.id)
+      else g.open(q.url)
       break
+    }
   }
 }
 

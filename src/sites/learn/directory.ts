@@ -1,10 +1,12 @@
 import { PLAYER } from '@/kernel/facts'
+import { EXTRA } from '@/sites/jw/staff'
 
-export interface Staff { name: string; unit: string; mail: string }
+export interface Staff { name: string; unit: string; mail: string; post?: string }
 export interface Student { name: string; id: string; mail: string }
 
 const STAFF_TEXT = `
 数学科学学院
+学院办公室 sxy
 罗建平 jpluo
 顾怀谨 hjgu
 汪丽华 lhwang
@@ -16,6 +18,7 @@ const STAFF_TEXT = `
 曾令仪 lyzeng
 季鹏飞 pfji
 物理学院
+学院办公室 wlxy
 秦越 yqin
 唐志强 zqtang
 严立新 lxyan
@@ -26,6 +29,7 @@ const STAFF_TEXT = `
 裴少峰 sfpei
 白杨 ybai
 计算机学院
+学院办公室 jsjxy
 贺维 whe
 安知夏 zxan
 魏承中 czwei
@@ -42,15 +46,40 @@ const STAFF_TEXT = `
 方晓岚 xlfang
 钱玉琴 yqqian
 化学与材料学院
+学院办公室 hcxy
 俞国栋 gdyu
 黎敏 mli
 尤佳 jyou
 焦永年 ynjiao
 生命科学学院
+学院办公室 smxy
 夏雨生 ysxia
 柳青 qliu
 管晓彤 xtguan
+工程学院
+学院办公室 gcxy
+岳中天 ztyue
+宓秋云 qymi
+蒲志勇 zypu
+滕欣 xteng
+地球与空间学院
+学院办公室 dkxy
+庾清源 qyyu
+甄淑兰 slzhen
+骆安 aluo
+信息学院
+学院办公室 xxxy
+岑远志 yzcen
+计红梅 hmji
+麦秀英 xymai
+宗昊 hzong
+网络空间安全学院
+学院办公室 wakyxy
+关若海 rhguan
+冼秋月 qyxian
+褚子谦 zqchu
 管理与人文学院
+学院办公室 grxy
 邹莉 lzou
 戴永强 yqdai
 常俊 jchang
@@ -61,17 +90,27 @@ const STAFF_TEXT = `
 乔珊 sqiao
 段宏 hduan
 马克思主义学院
+学院办公室 mkszy
 胡秀兰 xlhu
 曹国庆 gqcao
 廖志远 zyliao
 外语教学中心
+办公室 wyzx
 冯婧 jfeng
 Daniel Hart dhart
 倪雪 xni
 体育教学部
+办公室 tyb
 仇大勇 dyqiu
 武建军 jjwu
 康丽 lkang
+党政办公室
+值班 dzb
+郗明远 myxi
+祁素 suqi
+党委宣传部
+办公室 xcb
+竺青岚 qlzhu
 教务处
 金秋实 qsjin
 邢玉洁 yjxing
@@ -86,35 +125,65 @@ Daniel Hart dhart
 任晓东 xdren
 网络报修 noc
 图书馆
+总服务台 lib
 庄敏 mzhuang
 费慧 hfei
 耿树声 shsgeng
-基建与后勤处
+总务基建处
 傅长林 clfu
 滕小军 xjteng
+后勤报修 baoxiu
 能源管理科 energy
 保卫处
 雷刚 glei
 校园巡逻值班 bwc_zb
 学生工作处
+办公室 xsc
 施雯 wshi
 祁连山 lsqi
-心理健康中心 xinli
+蒲若兰 xinli
 校医院
+办公室 xyy
 柏青 qbai
+档案馆
+查阅室 dag
+房学勤 xqfang
 `
 
+/** 职务。没有写的是任课教师或普通职员 */
+const POSTS: Record<string, string> = {
+  jpluo: '院长', lyzeng: '教学副院长', wjruan: '教学秘书', pfji: '2026 级辅导员',
+  zqtang: '院长', lxyan: '教学副院长', hygong: '教学秘书', ybai: '2026 级辅导员',
+  gdyu: '院长', mli: '教学副院长', jyou: '教学秘书', ynjiao: '2026 级辅导员',
+  ysxia: '院长', xtguan: '教学秘书', qliu: '2026 级辅导员',
+  ztyue: '院长', qymi: '教学副院长', zypu: '教学秘书', xteng: '2026 级辅导员',
+  qyyu: '院长', slzhen: '教学秘书', aluo: '2026 级辅导员',
+  yzcen: '院长', hmji: '教学副院长', xymai: '教学秘书', hzong: '2026 级辅导员',
+  whe: '院长', zxan: '教学副院长', yqqian: '教学秘书', xlfang: '2026 级辅导员', fyin: '2025 级辅导员',
+  rhguan: '院长', qyxian: '教学秘书', zqchu: '2026 级辅导员',
+  yqdai: '院长', rhwen: '教学副院长', sqiao: '教学秘书', hduan: '2026 级辅导员',
+  xlhu: '院长', zyliao: '教学秘书', jjwu: '主任', xni: '主任',
+  myxi: '主任', qlzhu: '部长', suqi: '信访与信息公开', qsjin: '处长', yjxing: '选课管理科', fwan: '考务科',
+  jjke: '主任', sylai: '教学平台', zmsha: '主任', ylu: '网络运行部', xdren: '平台运行部',
+  xinli: '心理健康教育中心', dyqiu: '体育（一）课程组', lkang: '体育（一）课程组', jfeng: '大学英语（一）课程组', dhart: '写作辅导室',
+  shsgeng: '馆长', mzhuang: '流通部', hfei: '典藏部', clfu: '处长', xjteng: '维修管理',
+  glei: '处长', lsqi: '处长', wshi: '资助管理', qbai: '院长', xqfang: '馆长',
+}
+
 export const STAFF: Staff[] = (() => {
-  const units = new Set(['数学科学学院', '物理学院', '计算机学院', '化学与材料学院', '生命科学学院', '管理与人文学院', '马克思主义学院', '外语教学中心', '体育教学部', '教务处', '现代教育技术中心', '网络信息中心', '图书馆', '基建与后勤处', '保卫处', '学生工作处', '校医院'])
+  const units = new Set(['数学科学学院', '物理学院', '计算机学院', '化学与材料学院', '生命科学学院', '工程学院', '地球与空间学院', '信息学院', '网络空间安全学院', '管理与人文学院', '马克思主义学院', '外语教学中心', '体育教学部', '党政办公室', '党委宣传部', '教务处', '现代教育技术中心', '网络信息中心', '图书馆', '总务基建处', '保卫处', '学生工作处', '校医院', '档案馆'])
   let unit = ''
   const out: Staff[] = []
   for (const line of STAFF_TEXT.trim().split('\n')) {
     if (units.has(line)) unit = line
     else {
       const at = line.lastIndexOf(' ')
-      out.push({ name: line.slice(0, at), unit, mail: line.slice(at + 1) + '@nwst.edu.cn' })
+      const user = line.slice(at + 1)
+      out.push({ name: line.slice(0, at), unit, mail: user + '@nwst.edu.cn', ...(POSTS[user] ? { post: POSTS[user] } : {}) })
     }
   }
+  // 同一单位的排在一起
+  for (const x of EXTRA) if (!out.some((s) => s.mail === x.mail)) out.splice(out.findLastIndex((s) => s.unit === x.unit) + 1, 0, { name: x.name, unit: x.unit, mail: x.mail })
   return out
 })()
 

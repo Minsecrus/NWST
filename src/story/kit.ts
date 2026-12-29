@@ -9,6 +9,9 @@ export const say = (chat: ChatId, from: PersonId, ...lines: string[]): QueueItem
   lines.map((text) => ({ t: 'msg', chat, msg: { from, text }, wait: typing(text) }))
 export const pic = (chat: ChatId, from: PersonId, scene: string): QueueItem => ({ t: 'msg', chat, msg: { from, scene }, wait: 1500 })
 export const card = (chat: ChatId, from: PersonId, shot: Shot): QueueItem => ({ t: 'msg', chat, msg: { from, shot }, wait: 1500 })
+/** 时钟跳过去的那段时间里，别处已经说过的话 */
+export const past = (chat: ChatId, day: 1 | 2 | 3 | 4 | 5, hm: string, from: PersonId, ...lines: string[]): QueueItem[] =>
+  lines.map((text) => ({ t: 'msg', chat, msg: { from, text, at: T(day, hm) }, wait: 0 }))
 export const sys = (chat: ChatId, text: string): QueueItem => ({ t: 'msg', chat, msg: { from: 'sys', text }, wait: 500 })
 export const at = (day: 1 | 2 | 3 | 4 | 5, hm: string): QueueItem => ({ t: 'clock', to: T(day, hm) })
 export const cap = (day: 1 | 2 | 3 | 4 | 5, hm: string): QueueItem => ({ t: 'cap', to: T(day, hm) })
@@ -33,5 +36,5 @@ export interface Reply {
   chat: ChatId | ChatId[]
   when?(s: Save): unknown
   match(m: Msg, s: Save): unknown
-  run(m: Msg, s: Save): QueueItem[]
+  run(m: Msg, s: Save, chat: ChatId): QueueItem[]
 }

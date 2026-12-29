@@ -1,0 +1,55 @@
+import { expect, it } from 'vitest'
+import type { Console } from './console'
+import { machine, terminal } from './testkit'
+
+const inside = (t: { con: Console }) => t.con.child!
+const text = (c: Console) => c.buf.replace(/\x1b\[[0-9;]*m/g, '')
+const pause = (ms = 40) => new Promise((r) => setTimeout(r, ms))
+
+it('离开以后里面的东西接着跑，再接回来还在', async () => {
+  const m = machine()
+  const t = terminal(m)
+  await t.type('tmux ls')
+  expect(t.text()).toContain('no server running on /tmp/tmux-11204/default')
+  t.con.submit('tmux new -s work')
+  await pause()
+  expect(t.con.bar!()).toMatch(/\[work\] 0:bash\*.*"freeshell" 09:41 21-Sep-26/)
+  inside(t).submit('echo hi; (sleep 0.15; echo done) &')
+  await pause()
+  expect(text(inside(t))).toContain('hi\n')
+  const press = (k: string) => t.con.hook!({ k: 'C-b' }) && t.con.hook!({ k, text: true })
+  press('c')
+  await pause()
+  expect(t.con.bar!()).toContain('0:bash- 1:bash*')
+  press(',')
+  for (const k of ['Backspace', 'Backspace', 'Backspace', 'Backspace', 'l', 'o', 'g', 'Enter']) t.con.hook!({ k, text: k.length === 1 })
+  expect(t.con.bar!()).toContain('1:log*')
+  press('0')
+  expect(text(inside(t))).toContain('hi\n')
+  press('d')
+  await t.settle()
+  expect(t.con.child).toBeNull()
+  expect(t.text()).toContain('[detached (from session work)]')
+  t.con.close()
+
+  // 关掉标签页，换一个新的
+  await pause(200)
+  const u = terminal(m)
+  expect(await u.type('tmux ls')).toContain('work: 2 windows (created Mon Sep 21 09:41:07 2026)')
+  u.con.submit('tmux attach -t work')
+  await pause()
+  expect(text(inside(u))).toContain('done\n')
+  inside(u).submit('exit')
+  await pause()
+  expect(u.con.bar!()).toContain('1:log*')
+  inside(u).submit('tmux new')
+  await pause()
+  expect(text(inside(u))).toContain('sessions should be nested with care')
+  inside(u).submit('exit')
+  await u.settle()
+  expect(u.text()).toContain('[exited]')
+  expect(await u.type('tmux attach')).toContain('no sessions')
+})
+it('没有终端时打不开', async () => {
+  expect(await machine().run('tmux')).toBe('open terminal failed: not a terminal\n')
+})

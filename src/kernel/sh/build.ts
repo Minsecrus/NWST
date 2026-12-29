@@ -2,12 +2,14 @@
 import { CError, check, execute, pack, preprocess, unpack, type Diag, type Unit } from './cc'
 import { width } from './fmt'
 import type { Ctx, Fds, ShellImpl } from './shell'
+import { FREESHELL } from './box'
+import { asTty } from './tty'
 import { CmdError, defs, getopt, isDir, msg } from './util'
 import { basename, dirname } from './vfs'
 
 const ELF = '\x7fELF\x02\x01\x01\0\0\0\0\0\0\0\0\0'
 const binary = (units: Unit[], exe: boolean) => `${ELF}${exe ? '\x03' : '\x01'}\0>\0\x01\0\0\0\0.text\0${pack(units)}\0.end\0`
-const contents = (text: string): { units: Unit[]; exe: boolean } | null => {
+export const contents = (text: string): { units: Unit[]; exe: boolean } | null => {
   const m = /^\x7fELF[\s\S]{12}([\x01\x03])[\s\S]*?\0\.text\0([A-Za-z0-9+/=]*)\0\.end\0/.exec(text)
   return m && { units: unpack(m[2]), exe: m[1] === '\x03' }
 }
@@ -34,12 +36,15 @@ export async function runBinary(sh: ShellImpl, text: string, name: string, args:
     },
     now: () => sh.now(),
   }
+  const term = fds.feed.tty ? asTty(fds.io) : null
   let input = fds.feed.text
-  let more = !fds.piped
+  let more = !!term
   let shown = 0
-  let blanks = 0
   for (;;) {
     const r = execute(bin.units, [name, ...args], input, more, host)
+    // 用满了时间：真机器上它还在转，等人来按 Ctrl+C，久了才被清掉
+    const stuck = r.code === 137 && r.log[r.log.length - 1]?.[1] === 'Killed\n'
+    if (stuck && term) r.log.pop()
     // 每次补上输入都从头重跑，已经显示过的部分跳过
     let at = 0
     for (const [fd, s] of r.log) {
@@ -48,11 +53,16 @@ export async function runBinary(sh: ShellImpl, text: string, name: string, args:
       if (from < s.length) (fd === 3 ? fds.err : fds.out).write(s.slice(from))
     }
     shown = Math.max(shown, at)
-    if (!r.wait || fds.io.closed) return r.code
-    const line = await fds.io.ask('')
-    // 网页终端按不了 Ctrl+D，连着两个空行当作输入结束
-    blanks = line ? 0 : blanks + 1
-    if (blanks > 1) more = false
+    if (stuck && term) {
+      await sh.nap(20_000, fds.io)
+      fds.err.write('Killed\n')
+    }
+    if (!r.wait || fds.io.closed) {
+      if (!fds.feed.tty) fds.feed.text = ''
+      return r.code
+    }
+    const line = await term!.line('')
+    if (line === null) more = false
     else input += line + '\n'
   }
 }
@@ -89,7 +99,7 @@ function gcc(c: Ctx) {
       if (v === undefined) throw new CmdError(`error: missing argument to ‘${a}’`)
       return v
     }
-    if (a === '--version' || a === '-v') return c.out('gcc (Debian 12.2.0-14+deb12u1) 12.2.0')
+    if (a === '--version' || a === '-v') return c.out(`gcc ${(c.sh.opts.box ?? FREESHELL).gcc}`)
     if (!a.startsWith('-') || a === '-') inputs.push(a)
     else if (/^-o/.test(a)) out = val(2)
     else if (/^-D/.test(a)) {

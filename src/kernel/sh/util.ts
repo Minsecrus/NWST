@@ -60,7 +60,9 @@ export function getopt(c: Ctx, spec: string, long: Record<string, string> = {}, 
 
 /** 读入参数里的文件，没有参数或写了 - 时读标准输入。读不到的报错并跳过 */
 export function inputs(c: Ctx, names: string[], cmd: string): { list: { name: string; text: string }[]; code: number } {
+  // 接着键盘时，取 stdin 会让 shell 先去收齐输入再重来一遍，所以要在有输出之前取
   if (!names.length) return { list: [{ name: '', text: c.stdin }], code: 0 }
+  if (names.includes('-')) void c.stdin
   let code = 0
   const list = names.flatMap((name) => {
     if (name === '-') return [{ name: '-', text: c.stdin }]

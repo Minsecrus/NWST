@@ -2,14 +2,20 @@ import { toDate } from '@/kernel/clock'
 import { cloneInto, gitCmd } from '@/kernel/git/cmd'
 import { findRepo, loadRepos } from '@/kernel/git'
 import { coreutils } from '@/kernel/sh/coreutils'
-import { ShellImpl } from '@/kernel/sh/shell'
+import { FREESHELL } from '@/kernel/sh/box'
+import { ShellImpl, type Completer } from '@/kernel/sh/shell'
+import { alive } from '@/kernel/sh/tmux'
+import { asTty } from '@/kernel/sh/tty'
 import { slurmCmds } from '@/kernel/sh/slurm'
 import type { Cmd, ShellOpts, Vfs, VfsTree } from '@/kernel/sh/types'
-import { MemFs, rebase, restore, revert, snapshot, type Snapshot } from '@/kernel/sh/vfs'
+import { defs, getopt } from '@/kernel/sh/util'
+import { basename, MemFs, rebase, restore, revert, snapshot, type Snapshot } from '@/kernel/sh/vfs'
 import { game } from '@/kernel/store'
-import type { AskOpts, Io, Program } from '@/kernel/term'
+import type { Io, Program } from '@/kernel/term'
 import { DNS } from '@/sites/nic/data'
-import { sshTo } from '@/story/lab/ssh'
+import { files, saveFile } from '@/world/files'
+import { act, of, worldNow } from '@/world/ledger'
+import { lab, sshCmds } from './ssh'
 
 export const USER = 'xz_lu'
 export const HOST = 'freeshell'
@@ -25,7 +31,11 @@ const TREE: VfsTree = {
 这是你的家目录，别的同学进不来。
 弄坏了敲 reset-home，会变回刚开通的样子。
 还是不行就周三晚上七点来东图三楼活动室。
+
+写好的东西要带走，敲 sz 文件名，它会出现在浏览器的“下载内容”里。
+rz 反过来，把“下载内容”里的文件放到当前目录。
 `),
+  [`${HOME}/.bash_history`]: { content: ['ls', 'cat README', 'git clone https://git.lug.nwst.edu.cn/cy_ops/cs1002a-lab.git', 'cd cs1002a-lab', 'ls', ''].join('\n'), mode: 0o600, mtime: '2026-09-20T22:35:00+08:00' },
   [`${HOME}/.bashrc`]: at(`
 # 每次登录时执行
 alias ll='ls -alF'
@@ -68,9 +78,18 @@ VERSION_CODENAME=bookworm
 ID=debian
 HOME_URL="https://www.debian.org/"
 `, '2026-01-10T18:00:00+08:00'),
+  '/etc/gitconfig': at('[init]\n\tdefaultBranch = main\n[credential "https://git.lug.nwst.edu.cn"]\n\thelper = /usr/local/bin/git-credential-nwst\n', '2025-02-16T23:50:00+08:00'),
+  '/usr/local/bin/git-credential-nwst': { content: '\x7fELF\x02\x01\x01\0', mode: 0o755, mtime: '2025-02-16T23:48:00+08:00' },
+  '/etc/fstab': at('/dev/vda1                /      ext4  errors=remount-ro  0 1\nnfs01:/freeshell/home    /home  nfs4  rw,hard,_netdev     0 0\n', '2025-02-16T21:12:00+08:00'),
+  '/etc/shells': at('# /etc/shells: valid login shells\n/bin/sh\n/bin/bash\n/usr/bin/bash\n', '2024-08-11T10:20:00+08:00'),
+  '/etc/timezone': at('Asia/Shanghai\n', '2013-03-16T21:02:00+08:00'),
+  '/etc/profile': at('# /etc/profile: 登录时先读这里，再读 ~/.bashrc\nPATH="/usr/local/bin:/usr/bin:/bin"\nexport PATH\n', '2024-08-11T10:20:00+08:00'),
+  '/etc/ssh/sshd_config': at('Port 22\nPermitRootLogin no\nPasswordAuthentication no\nGSSAPIAuthentication yes\nPrintMotd no\nMaxSessions 10\n', '2024-04-01T19:40:00+08:00'),
+  '/etc/skel/.bashrc': at("alias ll='ls -alF'\nalias la='ls -A'\nalias l='ls -CF'\n", '2024-08-11T10:20:00+08:00'),
+  '/proc/loadavg': at('0.21 0.17 0.11 1/212 20431\n'),
   '/etc/debian_version': at('12.12\n', '2026-01-10T18:00:00+08:00'),
   '/etc/passwd': at(
-    ['root:x:0:0:root:/root:/bin/bash', 'nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin', 'sshd:x:104:65534::/run/sshd:/usr/sbin/nologin', ...admins.map((u, i) => `${u}:x:${1001 + i}:100::/home/${u}:/bin/bash`), `${USER}:x:11204:100::${HOME}:/bin/bash`, ''].join('\n'),
+    ['root:x:0:0:root:/root:/bin/bash', 'nobody:x:65534:65534:nobody:/nonexistent:/usr/sbin/nologin', 'sshd:x:104:65534::/run/sshd:/usr/sbin/nologin', ...admins.map((u, i) => `${u}:x:${1001 + i}:100::/home/${u}:/bin/bash`), ...FREESHELL.logins.map((l) => l[0]).filter((u) => !admins.includes(u)).map((u, i) => `${u}:x:${10873 + i * 61}:100::/home/${u}:/bin/bash`), `${USER}:x:11204:100::${HOME}:/bin/bash`, ''].join('\n'),
   ),
   '/etc/group': at(`root:x:0:\nsudo:x:27:${admins.slice(0, 3).join(',')}\nusers:x:100:\nnogroup:x:65534:\n`),
   '/etc/shadow': at('', OPENED, 0o600),
@@ -82,7 +101,8 @@ HOME_URL="https://www.debian.org/"
   '/var/log/syslog': at('', '2026-09-21T09:30:00+08:00', 0o640),
   '/usr/share/doc/': at('', '2026-01-10T18:00:00+08:00'),
   '/tmp/': at('', OPENED, 0o1777),
-  ...Object.fromEntries(admins.map((u) => [`/home/${u}/`, { content: '', mode: 0o700, mtime: '2026-09-18T21:40:00+08:00' }])),
+  ...Object.fromEntries(['/boot/', '/media/', '/mnt/', '/opt/', '/run/', '/srv/', '/sys/', '/usr/local/lib/', '/var/cache/', '/var/mail/', '/var/spool/cron/'].map((d) => [d, at('', '2024-08-11T10:20:00+08:00')])),
+  ...Object.fromEntries([...new Set([...admins, ...FREESHELL.logins.map((l) => l[0])])].map((u) => [`/home/${u}/`, { content: '', mode: 0o700, mtime: '2026-09-18T21:40:00+08:00' }])),
 }
 
 let last = { clock: -1, at: 0 }
@@ -114,7 +134,7 @@ async function build(): Promise<Vfs> {
       ...(m.tips && { '/usr/share/freeshell-motd/tips.txt': at(m.tips), '/etc/update-motd.d/50-tip': at(m.tip, OPENED, 0o755), '/etc/update-motd.d/60-quota': at(m.quota, OPENED, 0o755) }),
       ...Object.fromEntries(bins.flatMap((n) => [[`/usr/bin/${n}`, elf], [`/bin/${n}`, elf]])),
     },
-    { mtime: OPENED, quota: 1_500_000 },
+    { mtime: OPENED, quota: 800_000 },
   )
   // 周日晚上克隆的那一份
   vfs.user = USER
@@ -135,80 +155,38 @@ let sessions = 0
 export function attach() {
   sessions++
   return () => {
-    if (--sessions === 0) shared = null
+    if (--sessions > 0) return
+    // tmux 里还有东西在跑，机器就不能换
+    void shared?.then((vfs) => sessions === 0 && !alive(vfs) && (shared = null))
   }
 }
 
-const HISTORY = ['ls', 'cat README', 'git clone https://git.lug.nwst.edu.cn/cy_ops/cs1002a-lab.git', 'cd cs1002a-lab', 'ls']
 /** 直接写 flags，不走 game().flag：敲命令不算剧情进展，不该重置卡关计时 */
 const save = (patch: Record<string, unknown>) => game().set({ flags: { ...game().flags, ...patch } })
 let saved = ''
-function persist(sh: ShellImpl) {
-  const snap = snapshot(sh.vfs)
+/** 存档里此刻的那一份。对不上说明换了存档，内存里这台机器作废 */
+let kept: unknown
+function persist(vfs: Vfs) {
+  const snap = snapshot(vfs)
   const text = JSON.stringify(snap)
-  save({ 'freeshell.hist': sh.history.slice(-200), ...(text !== saved && { 'freeshell.vfs': snap }) })
+  if (text === saved) return
   saved = text
+  kept = snap
+  save({ 'freeshell.vfs': snap })
 }
-
-const ssh =
-  (watch: (io: Io) => Io): Cmd =>
-  async (c) => {
-    let [user, port, target] = [USER, 22, '']
-    const a = [...c.args]
-    while (a.length) {
-      const x = a.shift()!
-      if (x === '-V') return c.err('OpenSSH_9.2p1 Debian-2+deb12u7, OpenSSL 3.0.17 1 Jul 2025')
-      if (/^-[plioFLRDJ]/.test(x)) {
-        const v = x.slice(2) || a.shift()
-        if (v === undefined) return c.err(`ssh: option requires an argument -- ${x[1]}`), 255
-        if (x[1] === 'l') user = v
-        if (x[1] === 'p') {
-          port = Number(v)
-          if (!Number.isInteger(port) || port < 1 || port > 65535) return c.err(`Bad port '${v}'`), 255
-        }
-      } else if (!x.startsWith('-')) {
-        target = x
-        // 主机名后面如果还是选项就接着读，否则是要在远端执行的命令
-        if (!a[0]?.startsWith('-')) break
-      }
-    }
-    if (!target) {
-      c.err('usage: ssh [-46AaCfGgKkMNnqsTtVvXxYy] [-l login_name] [-p port] destination [command]')
-      return 255
-    }
-    const url = /^ssh:\/\/(.*?)\/?$/.exec(target)
-    if (url) target = url[1]
-    const m = /^(?:(.*)@)?([^@]*)$/.exec(target)!
-    if (m[1]) user = m[1]
-    let host = m[2].toLowerCase()
-    if (url) {
-      const hp = /^(.*):(\d+)$/.exec(host)
-      if (hp) [host, port] = [hp[1], Number(hp[2])]
-    }
-    if (!/^\d+(\.\d+){3}$/.test(host) && !(host in DNS)) {
-      c.err(`ssh: Could not resolve hostname ${host}: Name or service not known`)
-      return 255
-    }
-    // 对面的登录提示会一直问下去，给一条退路：~. 是 ssh 自己的断开键，敲 exit 也行
-    const io = watch(c.io)
-    const line = Object.create(io, {
-      ask: {
-        async value(p: string, o?: AskOpts) {
-          const l = await io.ask(p, o)
-          if (l === '~.' || (/^login: ?$/.test(p) && /^\s*(exit|quit|logout)\s*$/.test(l))) throw new Hangup()
-          return l
-        },
-      },
-    }) as Io
-    try {
-      return await sshTo(line, user, host, port)
-    } catch (e) {
-      if (!(e instanceof Hangup)) throw e
-      c.err(`Connection to ${host} closed.`)
-      return 255
-    }
+const HIST = `${HOME}/.bash_history`
+/** 敲过的命令随时写进 .bash_history，不等退出 */
+function remember(sh: ShellImpl, from: number) {
+  const fresh = sh.history.slice(from)
+  if (!fresh.length) return
+  try {
+    const old = sh.vfs.stat(HIST) ? sh.vfs.read(HIST) : ''
+    const all = (old + fresh.join('\n') + '\n').split('\n')
+    sh.vfs.write(HIST, all.slice(-1001).join('\n'), { mode: 0o600 })
+  } catch {
+    /* 配额满了，或者被改成了目录 */
   }
-class Hangup {}
+}
 
 const resetHome: Cmd = async (c) => {
   const a = await c.io.ask('家目录会变回刚开通的样子，你自己放进去的文件都会删掉。继续吗？[y/N] ')
@@ -217,43 +195,58 @@ const resetHome: Cmd = async (c) => {
   c.sh.cwd = HOME
 }
 
-const cmds: Record<string, Cmd> = { ...slurmCmds, git: gitCmd, ssh: ssh((io) => io), 'reset-home': resetHome }
+/** 和浏览器的“下载内容”互相传文件 */
+const zmodem = defs({
+  sz(c) {
+    const { rest } = getopt(c, 'bey', {}, 1)
+    if (!rest.length) return c.err('用法: sz 文件...\n把文件存到浏览器的“下载内容”。整个目录先用 tar czf 打包。'), 1
+    let code = 0
+    for (const f of rest) {
+      const p = c.sh.path(f)
+      const st = c.sh.vfs.stat(p)
+      const why = !st ? 'No such file or directory' : st.type === 'dir' ? 'Is a directory' : st.size > SEND ? `文件太大，一次最多 ${SEND >> 10}K` : ''
+      if (why) {
+        c.err(`sz: ${f}: ${why}`)
+        code = 1
+        continue
+      }
+      const kept = saveFile(worldNow(), basename(p), c.sh.vfs.read(p), 'Freeshell')
+      c.out(`${f} 已存到“下载内容”${kept.name === basename(p) ? '' : `，名字是 ${kept.name}`}`)
+    }
+    return code
+  },
+  async rz(c) {
+    const { o, rest } = getopt(c, 'bey', { overwrite: 'y' }, 1)
+    const all = files(worldNow())
+    if (!all.length) return c.err('rz: “下载内容”是空的'), 1
+    let want = rest
+    if (!want.length) {
+      c.out(all.map((f) => f.name).join('\n'))
+      const a = c.term ? await c.term.line('要哪个文件: ', { complete: (l) => ({ line: all.find((f) => f.name.startsWith(l))?.name ?? l }) }) : await c.io.ask('要哪个文件: ')
+      if (!a?.trim()) return 1
+      want = [a.trim()]
+    }
+    let code = 0
+    for (const n of want) {
+      const f = all.find((x) => x.name === n)
+      if (!f) c.err(`rz: “下载内容”里没有 ${n}`), (code = 1)
+      else if (c.sh.vfs.stat(c.sh.path(n)) && !o.y) c.err(`rz: ${n} 已经有了，要盖掉加 -y`), (code = 1)
+      else c.sh.vfs.write(c.sh.path(n), f.text), c.out(`${n} 已放到当前目录`)
+    }
+    return code
+  },
+})
+const SEND = 200_000
+const cmds: Record<string, Cmd> = {
+  ...slurmCmds, git: gitCmd, 'reset-home': resetHome, ...zmodem,
+  rz: Object.assign(zmodem.rz.bind(null), { complete: ((_, cur) => files(worldNow()).map((f) => f.name).filter((n) => n.startsWith(cur))) satisfies Completer }),
+}
 
 export interface Seen {
   /** 命令行，带上所在的机器 */
   title: string
   output: string
 }
-
-/** 把 ssh 进去以后敲的每条命令也报告出来 */
-const watcher =
-  (report: (s: Seen) => void) =>
-  (io: Io): Io => {
-    let line = ''
-    let prompt = ''
-    let buf = ''
-    const flush = () => {
-      if (line.trim() && buf.trim()) report({ title: prompt + line, output: buf })
-      line = buf = ''
-    }
-    const plain = (t: string) => t.replace(/\x1b\[[0-9;]*m/g, '')
-    return {
-      print: (t = '') => ((buf += plain(t).replace(/\n$/, '') + '\n'), io.print(t)),
-      write: (t) => ((buf += plain(t)), io.write(t)),
-      async ask(p, o) {
-        flush()
-        const l = await io.ask(p, o)
-        // 登录时问的那几样不是命令
-        if (/[$#] $/.test(plain(p))) [prompt, line] = [plain(p), l]
-        return l
-      },
-      clear: () => io.clear(),
-      sleep: (ms) => io.sleep(ms),
-      get closed() {
-        return io.closed
-      },
-    }
-  }
 
 /** ls 分栏要知道屏幕有多宽，每次出提示符时量一下 */
 class Sized extends ShellImpl {
@@ -277,35 +270,59 @@ export interface Hooks {
   cols(): number
 }
 
+/** 开一个登录 shell */
+async function open({ report, moved, cols }: Hooks, vfs: Vfs, io: Io): Promise<ShellImpl> {
+  let ready = false
+  let told = 0
+  let at = 0
+  const far = { run: (p: string, l: string, output: string) => report({ title: p + l, output }), screen: (p: string, l: string, output: string) => report({ title: p + l, output }) }
+  const sh: ShellImpl = new Sized(() => asTty(io)?.cols ?? cols(), {
+    vfs,
+    user: USER,
+    host: HOST,
+    home: HOME,
+    now,
+    cmds: { ...cmds, ...sshCmds(far) },
+    onRun(line, output) {
+      if (!ready) return
+      remember(sh, told)
+      told = sh.history.length
+      persist(vfs)
+      if (!line) return
+      moved(sh.cwd === HOME ? '~' : sh.cwd.startsWith(HOME + '/') ? '~' + sh.cwd.slice(HOME.length) : sh.cwd)
+      if (!/(^|[;&|])\s*(ssh|tmux)\b/.test(line)) report({ title: '$ ' + line.trim(), output })
+    },
+    onScreen(line, output) {
+      // 编辑器里存过盘的，不等退出来就记下
+      if (Date.now() - at > 2000) (at = Date.now()), persist(vfs)
+      report({ title: '$ ' + line.trim(), output })
+    },
+    onScan(target) {
+      if (!of(worldNow(), 'shell.scan').some((a) => a.at > worldNow().clock - 1440)) act('shell.scan', { target })
+    },
+    dial: (tty) => lab(tty, far),
+  })
+  sh.history.push(...(vfs.stat(HIST) ? vfs.read(HIST).split('\n').filter(Boolean) : []))
+  told = sh.history.length
+  if (vfs.stat(`${HOME}/.bashrc`)) await sh.run('. ~/.bashrc', io)
+  sh.exiting = false
+  ready = true
+  return sh
+}
+
 export const session =
-  ({ report, moved, cols }: Hooks): Program =>
+  (hooks: Hooks): Program =>
   async (io) => {
+    if (sessions < 2 && kept !== game().flags['freeshell.vfs']) shared = null
+    kept = game().flags['freeshell.vfs']
     const vfs = await (shared ??= build())
     while (!io.closed) {
-      let ready = false
-      const sh: ShellImpl = new Sized(cols, {
-        vfs,
-        user: USER,
-        host: HOST,
-        home: HOME,
-        now,
-        cmds: { ...cmds, ssh: ssh(watcher(report)) },
-        onRun(line, output) {
-          if (!ready) return
-          persist(sh)
-          moved(sh.cwd === HOME ? '~' : sh.cwd.startsWith(HOME + '/') ? '~' + sh.cwd.slice(HOME.length) : sh.cwd)
-          if (!/(^|[;&|])\s*ssh\b/.test(line)) report({ title: '$ ' + line.trim(), output })
-        },
-      })
-      sh.history.push(...((game().flags['freeshell.hist'] as string[] | undefined) ?? HISTORY))
-      moved('~')
+      hooks.moved('~')
       // 站名已经写在页面顶上，这里从正文开始
       io.print(vfs.read('/etc/motd').replace(/^Freeshell.*\n+/, '').trimEnd())
-      const { output } = await sh.run('test -x /etc/update-motd.d/50-tip && /etc/update-motd.d/50-tip', { ...io, closed: false, print() {}, write() {} })
+      const sh = await open(hooks, vfs, io)
+      const { output } = await sh.fork().run('test -x /etc/update-motd.d/50-tip && /etc/update-motd.d/50-tip', { print() {}, write() {}, ask: async () => '', clear() {}, sleep: async () => {}, closed: false })
       if (output.trim()) io.print('\n' + output.trim())
-      if (vfs.stat(`${HOME}/.bashrc`)) await sh.run('. ~/.bashrc', io)
-      sh.exiting = false
-      ready = true
       await sh.repl(io)
       if (io.closed) return
       io.print('logout')

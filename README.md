@@ -20,7 +20,7 @@ npm install
 npm run dev
 ```
 
-然后打开 http://localhost:5178 。想要桌面程序就运行 `npm run desktop:build`（另需 Rust 1.96 以上），安装包在 `src-tauri/target/release/bundle/nsis/`。进度自动存在浏览器里，右上角菜单可以导出、导入存档或重新开始。不知道下一步做什么时，在校聊里直接问队友。
+然后打开 http://localhost:5178 。想要桌面程序就运行 `npm run desktop:build`（另需 Rust 1.96 以上），安装包在 `src-tauri/target/release/bundle/nsis/`。进度自动存在浏览器里，右上角菜单的“设置和存档”里可以导出、导入或重新开始。不知道下一步做什么时，在校聊里直接问队友。
 
 01–07 是设计文档，**含全部剧透**；游戏实际怎么实现以 [09](./09-technical-architecture.md) 和 [src/README.md](./src/README.md) 为准。
 
@@ -58,6 +58,6 @@ npm run dev
 | [06-hidden-letter.md](./06-hidden-letter.md) | 隐藏结局（`OVERRIDE`）完整正文：2016 年陈屿毕业前夕留给未来大一新生的长信 |
 | [07-easter-eggs-and-education.md](./07-easter-eggs-and-education.md) | 零说教教育价值、通关后《课后知识点速查手册》与 8 大极客/校园彩蛋设计 |
 | [08-references-and-credits.md](./08-references-and-credits.md) | 通关后展示的参考文献、延伸学习链接（Linux 101 / Hackergame / 控制论原典等）与开源社区致谢 |
-| [09-technical-architecture.md](./09-technical-architecture.md) | 技术实现：模拟浏览器、剧情引擎、加密档案、Shell 与 Git 引擎、开发者工具里的线索、界面与字体、目录结构 |
+| [09-technical-architecture.md](./09-technical-architecture.md) | 技术实现：模拟浏览器与校聊、剧情引擎、校园系统怎么连在一起、加密档案、Shell 与 Git 引擎、开发者工具里的线索、界面与字体、目录结构 |
 | [10-review-worldview-and-plot.md](./10-review-worldview-and-plot.md) | **（审读稿，非正典）** 世界观与情节展开的问题诊断与修复方案：4 条 S1 结构病灶、破绽与门控互斥、时间线/权限漏洞、代理博弈策略修正、命名考据清单与 P0/P1/P2 修复优先级；文首附各条采纳状态 |
 | [review/worldview-and-plot-review.md](./review/worldview-and-plot-review.md) | **（审读稿，非正典）** 第二轮独立盲审：对 10 号稿的核查修正，以及谜题门控、人物权限、结局机制方面的补充问题；文首附各条采纳状态 |

@@ -1,6 +1,13 @@
 import { JOB, POWER } from '@/kernel/facts'
 
-export type Part = 'cpu-epyc' | 'gpu-a100' | 'legacy'
+export type Part = 'cpu-epyc' | 'gpu-a100' | 'debug' | 'legacy'
+/** 各分区的规格与单个作业的上限。max 是分钟，null 为不限；mem 是每个节点的内存，MB */
+export const PARTS: { name: Part; max: number | null; cpus: number; gpus: number; mem: number }[] = [
+  { name: 'cpu-epyc', max: 7 * 1440, cpus: 128, gpus: 0, mem: 512000 },
+  { name: 'gpu-a100', max: 2 * 1440, cpus: 64, gpus: 8, mem: 1024000 },
+  { name: 'debug', max: 30, cpus: 64, gpus: 1, mem: 256000 },
+  { name: 'legacy', max: null, cpus: 32, gpus: 0, mem: 128000 },
+]
 export interface Job {
   id: number
   user: string
@@ -28,6 +35,7 @@ const seq = (prefix: string, n: number, part: Part, cpus: number, gpus = 0): Nod
 export const NODES: Node[] = [
   ...seq('cpu-', 12, 'cpu-epyc', 128),
   ...seq('gpu-', 8, 'gpu-a100', 64, 8),
+  ...seq('debug-', 1, 'debug', 64, 1),
   { name: 'legacy-mid-01', part: 'legacy', cpus: 32, gpus: 0 },
   { name: JOB.node, part: 'legacy', cpus: 32, gpus: 0 },
 ]
@@ -167,70 +175,120 @@ const HOURS = [9.6, 10.4, 11.2, 13.9, 14.8, 15.7, 16.6, 17.5, 19.8, 20.9, 21.7, 
 const toMin = (s: string) => (Date.parse(s.replace(' ', 'T') + ':00+08:00') - Date.UTC(2026, 8, 20, 16)) / 60000
 const wokeAt = toMin(POWER.wokeAt)
 
-function schedule(): Job[] {
+/** 全校其他人的作业：谁、什么时候交的、要多少、跑多久。何时开始由 simulate 排出来 */
+function others(): Ask[] {
   const rows = ROWS.trim().split('\n').map((r) => r.split(' '))
   const nth = { c: 0, g: 0 }
-  const queue = rows.map(([p, user, name, count, cpus, gpus, hours]): Job => {
+  const list = rows.map(([p, user, name, count, cpus, gpus, hours]): Ask => {
     const h = hash(user + name)
     const k = nth[p as 'c' | 'g']++
     // CPU 作业从五天前排起，GPU 作业最长两天，从两天前排起
     const [first, perDay] = p === 'c' ? [-5, 8] : [-2, 8]
     const slot = HOURS[Math.floor(((k % perDay) * HOURS.length) / perDay)]
     const submit = (Math.floor(k / perDay) + first) * 1440 + slot * 60 + (h % 2400) / 60
-    return {
-      id: 0, user, name, part: p === 'g' ? 'gpu-a100' : 'cpu-epyc', count: +count, cpus: +cpus, gpus: +gpus,
-      submit, start: Infinity, end: Infinity, nodes: [], ...({ run: +hours * 60 - (h % 130) - (h % 60) / 60 } as object),
-    }
+    return { id: 0, user, name, part: p === 'g' ? 'gpu-a100' : 'cpu-epyc', count: +count, cpus: +cpus, gpus: +gpus, submit, run: +hours * 60 - (h % 130) - (h % 60) / 60 }
   })
-  // 先来先服务，放得下的小作业可以插空
+  let id: number = JOB.id
+  for (const j of [...list].sort((a, b) => a.submit - b.submit)) {
+    id = Math.max(id + 1, idAt(j.submit) + (hash(j.name) % 5))
+    j.id = id
+  }
+  return list
+}
+/** 作业号随时间增长 */
+const idAt = (submit: number) => JOB.id + Math.floor((submit - wokeAt) * 0.0737)
+
+/** 交上来的一份申请。own 是玩家自己的 */
+export interface Ask {
+  id: number
+  user: string
+  name: string
+  part: Part
+  count: number
+  cpus: number
+  gpus: number
+  submit: number
+  /** 放着跑要多少分钟 */
+  run: number
+  cancelAt?: number
+  own?: boolean
+}
+/** 每个本科生同时能占的核和卡；debug 每人一个作业 */
+export const LIMIT = { cpus: 64, gpus: 2, debug: 1, submit: 20 } as const
+export type Block = 'QOSMaxCpuPerUserLimit' | 'QOSMaxGRESPerUser' | 'QOSMaxJobsPerUserLimit'
+/** 自己的作业是不是被自己的上限挡着 */
+export function blocked(j: Pick<Job, 'part' | 'count' | 'cpus' | 'gpus'>, on: Pick<Job, 'part' | 'count' | 'cpus' | 'gpus'>[]): Block | null {
+  const sum = (f: (x: typeof j) => number) => on.reduce((s, x) => s + f(x), f(j))
+  if (j.part === 'debug' && on.some((x) => x.part === 'debug')) return 'QOSMaxJobsPerUserLimit'
+  if (sum((x) => x.cpus * x.count) > LIMIT.cpus) return 'QOSMaxCpuPerUserLimit'
+  if (sum((x) => x.gpus * x.count) > LIMIT.gpus) return 'QOSMaxGRESPerUser'
+  return null
+}
+
+/** 先来先服务，放得下的小作业可以插空。后交的只影响交之后的事，所以加一个作业不会改写过去 */
+function simulate(asks: Ask[]): Job[] {
+  const queue = asks.map((a): Job & Ask => ({ ...a, start: Infinity, end: Infinity, nodes: [] })).sort((a, b) => a.submit - b.submit || a.id - b.id)
   const free = new Map(NODES.filter((n) => !n.down).map((n) => [n.name, { ...n }]))
-  const events = new Set(queue.map((j) => j.submit))
-  const running: Job[] = []
+  const events = new Set(queue.flatMap((j) => (j.cancelAt === undefined ? [j.submit] : [j.submit, j.cancelAt])))
+  const on: (Job & Ask)[] = []
+  let waiting = queue
   while (events.size) {
     const now = Math.min(...events)
     events.delete(now)
-    for (const j of running.filter((r) => r.end <= now)) {
-      running.splice(running.indexOf(j), 1)
+    for (const j of on.filter((r) => r.end <= now)) {
+      on.splice(on.indexOf(j), 1)
       for (const n of j.nodes) {
         const f = free.get(n)!
         f.cpus += j.cpus
         f.gpus += j.gpus
       }
     }
-    for (const j of queue) {
-      if (j.submit > now || j.start !== Infinity) continue
+    waiting = waiting.filter((j) => j.start === Infinity && !(j.cancelAt !== undefined && j.cancelAt <= now))
+    for (const j of waiting) {
+      if (j.submit > now) break
+      if (j.own && blocked(j, on.filter((x) => x.own))) continue
       const fit = [...free.values()].filter((n) => n.part === j.part && n.cpus >= j.cpus && n.gpus >= j.gpus).slice(0, j.count)
       if (fit.length < j.count) continue
       for (const f of fit) {
         f.cpus -= j.cpus
         f.gpus -= j.gpus
       }
-      j.start = now + (now === j.submit ? (hash(j.name) % 40) / 600 : 0)
-      j.end = j.start + (j as Job & { run: number }).run
+      j.start = now + (now === j.submit && !j.own ? (hash(j.name) % 40) / 600 : 0)
+      j.end = Math.min(j.start + j.run, j.cancelAt ?? Infinity)
       j.nodes = fit.map((f) => f.name)
-      running.push(j)
+      on.push(j)
       events.add(j.end)
     }
   }
-  let id: number = JOB.id
-  for (const j of queue.sort((a, b) => a.submit - b.submit)) {
-    id = Math.max(id + 1, JOB.id + Math.floor((j.submit - wokeAt) * 0.0737) + (hash(j.name) % 5))
-    j.id = id
-  }
-  const legacy: Job[] = [
-    { id: 185102, user: 'hjchen', name: 'mom6_spinup', part: 'legacy', count: 1, cpus: 24, gpus: 0, submit: toMin('2026-09-11 15:42') + 0.4, start: toMin('2026-09-11 15:42') + 0.5, end: Infinity, nodes: ['legacy-mid-01'] },
-    { id: JOB.id, user: JOB.user, name: JOB.name, part: JOB.partition, count: 1, cpus: 4, gpus: 0, submit: wokeAt, start: wokeAt, end: Infinity, nodes: [JOB.node] },
-    { id: 185877, user: 'pengsy', name: 'f77_regress', part: 'legacy', count: 1, cpus: 8, gpus: 0, submit: toMin('2026-09-18 10:05') + 0.2, start: toMin('2026-09-18 10:05') + 0.3, end: Infinity, nodes: ['legacy-mid-01'] },
-  ]
-  return [...queue, ...legacy]
+  return queue
 }
 
-const ALL = schedule()
+/** 剧情里两种结局都在这一刻撤掉或跑完 184209 */
+const LEGACY: Job[] = [
+  { id: 185102, user: 'hjchen', name: 'mom6_spinup', part: 'legacy', count: 1, cpus: 24, gpus: 0, submit: toMin('2026-09-11 15:42') + 0.4, start: toMin('2026-09-11 15:42') + 0.5, end: Infinity, nodes: ['legacy-mid-01'] },
+  { id: JOB.id, user: JOB.user, name: JOB.name, part: JOB.partition, count: 1, cpus: 4, gpus: 0, submit: wokeAt, start: wokeAt, end: Infinity, nodes: [JOB.node] },
+  { id: 185877, user: 'pengsy', name: 'f77_regress', part: 'legacy', count: 1, cpus: 8, gpus: 0, submit: toMin('2026-09-18 10:05') + 0.2, start: toMin('2026-09-18 10:05') + 0.3, end: Infinity, nodes: ['legacy-mid-01'] },
+]
+let OTHERS: Ask[] | undefined
+let memo: { key: string; list: Job[] } | undefined
+/** 全部作业排完之后的样子。own 是玩家交过的 */
+export function schedule(own: Ask[] = []): Job[] {
+  const key = JSON.stringify(own)
+  if (memo?.key !== key) memo = { key, list: [...simulate([...(OTHERS ??= others()), ...own]), ...LEGACY] }
+  return memo.list
+}
+/** 在 submit 这一刻交一个新作业，会拿到几号 */
+export function nextId(submit: number, own: { id: number }[]) {
+  const used = new Set([...(OTHERS ??= others()), ...own].map((j) => j.id))
+  let id = Math.max(idAt(submit), ...OTHERS.filter((j) => j.submit <= submit).map((j) => j.id), ...own.map((j) => j.id)) + 1
+  while (used.has(id)) id++
+  return id
+}
 
 export const running = (j: Job, now: number) => j.start <= now
-/** 某一刻的队列。halted 表示 184209 已被撤销 */
-export function queueAt(now: number, halted: boolean): Job[] {
-  return ALL.filter((j) => j.submit <= now && now < j.end && !(halted && j.id === JOB.id)).sort(
+/** 某一刻还在队列里的。over 表示 184209 已经结束 */
+export function queueAt(now: number, over: boolean, own?: Ask[]): Job[] {
+  return schedule(own).filter((j) => j.submit <= now && now < j.end && !((j as Job & Ask).cancelAt! <= now) && !(over && j.id === JOB.id)).sort(
     (a, b) => a.part.localeCompare(b.part) || Number(running(b, now)) - Number(running(a, now)) || b.id - a.id,
   )
 }
@@ -262,8 +320,10 @@ export function nodeList(names: string[]) {
   const z = (n: number) => String(n).padStart(3, '0')
   return `${names[0].slice(0, -3)}[${runs.map((r) => (r.length > 1 ? `${z(r[0])}-${z(r[r.length - 1])}` : z(r[0]))).join(',')}]`
 }
-/** 排队原因：分区里排第一的在等资源，其余在等前面的作业 */
+/** 排队原因：被自己的上限挡着的先说，分区里排第一的在等资源，其余在等前面的作业 */
 export function reason(j: Job, jobs: Job[], now: number) {
+  const limit = (j as Job & Ask).own && blocked(j, jobs.filter((x) => (x as Job & Ask).own && running(x, now)))
+  if (limit) return `(${limit})`
   const first = jobs.filter((x) => x.part === j.part && !running(x, now)).reduce((a, b) => (a.id < b.id ? a : b))
   return j.id === first.id ? '(Resources)' : '(Priority)'
 }

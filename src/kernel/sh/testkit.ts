@@ -1,5 +1,6 @@
 import type { Io } from '../term'
 import type { ShellOpts, VfsTree } from './types'
+import { Console } from './console'
 import { ShellImpl, createShell } from './shell'
 import { createVfs } from './vfs'
 
@@ -37,4 +38,48 @@ export function machine(tree: VfsTree = TREE, opts: Partial<ShellOpts> = {}) {
   }
   const run = async (line: string) => (await raw(line)).replace(/\x1b\[[0-9;]*m/g, '')
   return { sh, vfs, io, run, raw }
+}
+
+/** 接上一块真的屏幕：能敲键、能按 Ctrl+C、能开全屏程序 */
+export function terminal(m = machine()) {
+  const con = new Console()
+  con.resize(80, 24)
+  void m.sh.repl(con)
+  const wait = (ms: number) => new Promise<void>((r) => setTimeout(r, ms))
+  /** 等到它停下来要输入，或者全屏程序画好了 */
+  const settle = async (limit = 4000) => {
+    for (let t = 0, v = -1; t < limit; t += 6) {
+      if ((con.asking || con.full) && v === con.version) return
+      v = con.version
+      await wait(6)
+    }
+  }
+  const text = () => con.buf.replace(/\x1b\[[0-9;]*m/g, '')
+  return {
+    ...m,
+    con,
+    text,
+    wait,
+    settle,
+    /** 敲几行，返回这期间屏幕上新出来的字 */
+    async type(...lines: string[]) {
+      await settle()
+      const from = text().length
+      for (const l of lines) {
+        con.submit(l)
+        await settle()
+      }
+      return text().slice(from)
+    },
+    /** 'dd' 是两个键，'<Esc>' '<C-x>' 是一个键 */
+    async press(keys: string) {
+      for (const k of keys.match(/<[^<>\s]+>|[\s\S]/gu) ?? []) {
+        const name = /^<(.+)>$/.exec(k)?.[1]
+        con.feed(name ? { k: { Esc: 'Escape', CR: 'Enter', BS: 'Backspace' }[name] ?? name } : { k, text: true })
+      }
+      await wait(5)
+      await settle()
+    },
+    screen: () => (con.full?.lines ?? []).map((l) => l.replace(/\x1b\[[0-9;]*m/g, '').trimEnd()),
+  }
 }

@@ -7,4 +7,14 @@
 .nic-aps { display: flex; flex-wrap: wrap; gap: 0 48px; }
 .nic-aps section > h2:first-child { margin-top: 0; }
 .nic-aps td { white-space: nowrap; }
-.nic-diag { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; }
+.nic-diag { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 12px; }
+.nic-devs td { white-space: nowrap; }
+.nic-devs td.nic-wrap, .nic-devs td:has(> .nic-wrap) { white-space: normal; min-width: 200px; }
+.nic-devs form { display: flex; gap: 6px; }
+.nic-list-gap { margin-bottom: 18px; }
+.nic-gap { margin-top: 18px; }
+.nic-r { text-align: right !important; }
+.nic-state th { min-width: 190px; }
+.nic-state td { min-width: 110px; }
+.nic-hit td { background: #fff3cc; }
+.nic .www-split p { margin-top: 10px; }

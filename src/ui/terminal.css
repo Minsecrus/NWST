@@ -1,15 +1,32 @@
-.term { height: 100%; overflow-y: auto; box-sizing: border-box; padding: 14px 18px 28px; cursor: text; }
+.term { --pad: 18px; position: relative; height: 100%; overflow-y: auto; box-sizing: border-box; padding: 14px var(--pad) 28px; cursor: text; }
 .term pre { margin: 0; font: inherit; white-space: pre-wrap; word-break: break-word; }
 .term-line { display: flex; }
-.term-prompt { white-space: pre; }
+.term-prompt, .term-hit { white-space: pre; }
 .term input { flex: 1; min-width: 0; border: 0; padding: 0; margin: 0; background: none; color: inherit; font: inherit; outline: none; caret-color: currentColor; }
+.term input.secret { color: transparent; caret-color: transparent; }
+.term input.secret::selection { background: none; }
+.term-hit { flex: 1; min-width: 0; overflow: hidden; }
 .term .bold { font-weight: 700; }
-.term .inv { background: currentColor; }
+.term .under { text-decoration: underline; }
+.term-ruler { position: absolute; visibility: hidden; white-space: pre; }
+
+/* 全屏程序：不滚动，不折行 */
+.term.term-in { overflow: hidden; }
+.term .term-full { white-space: pre; overflow: hidden; }
+.term-full > div { min-height: 1lh; }
+.term-keys { position: absolute; width: 1px; height: 1lh; padding: 0; border: 0; opacity: 0; resize: none; font: inherit; overflow: hidden; }
+.term.term.term-mux { display: flex; flex-direction: column; padding-bottom: 0; }
+.term-mux > * { flex: none; }
+.term .term-bar { position: sticky; bottom: 0; margin: auto calc(var(--pad) * -1) 0; padding: 0 var(--pad); white-space: pre; overflow: hidden; }
+.term-bar .bg-y { background: #e3c878; }
 
 .term-2014 { background: #0a0c0c; color: #b9c2bd; font: 15px/1.55 Consolas, 'Courier New', NSimSun, SimSun, monospace; }
 .term-2014 .fg-r { color: #d5776a; } .term-2014 .fg-g { color: #8fb58c; } .term-2014 .fg-y { color: #cbb26a; }
 .term-2014 .fg-b { color: #7f9fc4; } .term-2014 .fg-m { color: #b08bb0; } .term-2014 .fg-c { color: #7fb3b0; } .term-2014 .fg-k { color: #6d7672; } .term-2014 .fg-w { color: #e6ebe8; }
+.term-2014 .inv, .term-2014 .cur { background: #b9c2bd; color: #0a0c0c; }
 
 .term-2026 { background: #17201c; color: #dbe5df; font: 15px/1.7 var(--mono); }
 .term-2026 .fg-r { color: #ef8f7f; } .term-2026 .fg-g { color: #8fd0a0; } .term-2026 .fg-y { color: #e3c878; }
 .term-2026 .fg-b { color: #8fb7ea; } .term-2026 .fg-m { color: #cfa1d6; } .term-2026 .fg-c { color: #84cdc8; } .term-2026 .fg-k { color: #7f908a; } .term-2026 .fg-w { color: #fff; }
+.term-2026 .inv, .term-2026 .cur { background: #dbe5df; color: #17201c; }
+.term-bar { background: #8fd0a0; color: #101814; }

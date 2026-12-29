@@ -1,5 +1,5 @@
 import { useTitle } from '@/kernel/site'
-import { useGame } from '@/kernel/store'
+import { replaceSave, useGame } from '@/kernel/store'
 import { NetError } from '@/shell/NetError'
 import '@/styles/modern.css'
 import './after.css'
@@ -13,7 +13,17 @@ const NOTES: [string, string][] = [
   ['信号强度就是距离', 'RSSI(d) = P0 − 10·n·log₁₀(d)。三个已知位置的基站，足够在地图上圈出一格。'],
   ['说得流畅，不等于是现在的事', '许清和没有编造那两张照片。她检索到的是 2014 年的资料，然后把它说成了今天中午。'],
   ['squeue 与 scontrol', '公共队列能看到谁在跑什么；命令行和工作目录，要用提交者的身份执行 scontrol show job 才看得到。'],
+  ['点开头的文件', 'ls 默认不列出 .override_letter.asc 这样的文件，要用 ls -a。陈屿没有把信藏起来，只是没有放在门口。'],
+  ['先看网址，再看内容', '9 月 16 日那封“邮箱停用”是网信中心的演练，发件域名是 nwst-mail.com。写得再像，域名也改不了。'],
   ['O231', '中图法里 O 是数理科学，O23 是控制论、信息论，O231 是控制论。旧书不在架上时，看馆藏状态有没有写密集书库。'],
+]
+/** 真的开发者工具里放着的东西 */
+const PANELS: [string, string][] = [
+  ['控制台', '印着开物社的社徽。敲 nwlug_help() 和 d04_diag() 有回应。'],
+  ['元素', '课表上那一格带着 data-legacy-ref="011400"，旁边有一条 2018 年 8 月留下的迁移注释。'],
+  ['网络', '点退课和打开《实验 0》都是真的请求，响应头里有 X-Legacy-Course 和 X-D04-Observation-Slot。'],
+  ['应用程序', '打开《实验 0》以后，Cookie 里多了 nwst_uid 和 d04_lab_slot=A。你从那时起就在 A 组。'],
+  ['源代码', '全部源码都在，没有混淆。封存档案的正文是加密的，要用通关时的那把钥匙才打得开。'],
 ]
 const LINKS: [string, string, string][] = [
   ['Linux 101', 'https://101.lug.ustc.edu.cn', '中国科大 LUG 编写的 Linux 入门讲义'],
@@ -36,9 +46,7 @@ export default function After() {
   if (!ending) return <NetError kind="dns" host="课后" />
   const back = () => {
     const before = localStorage.getItem('nwst-before')
-    if (!before) return
-    localStorage.setItem('nwst-save', before)
-    location.reload()
+    if (before) replaceSave(before)
   }
   return (
     <div className="m after">
@@ -46,6 +54,15 @@ export default function After() {
         <h1>课后</h1>
         <dl>
           {NOTES.map(([t, d]) => (
+            <div key={t}>
+              <dt>{t}</dt>
+              <dd>{d}</dd>
+            </div>
+          ))}
+        </dl>
+        <h2>F12 里还有</h2>
+        <dl className="panels">
+          {PANELS.map(([t, d]) => (
             <div key={t}>
               <dt>{t}</dt>
               <dd>{d}</dd>

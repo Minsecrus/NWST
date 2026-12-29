@@ -46,7 +46,7 @@ archive/20141115/       林老师归档的，别动
 
 b4ctl 是我写的，用法看 b4ctl --help。
 cy_ops
-`, '2014-11-12T22:10:00+08:00', 0o644, 'cy_ops'),
+`, '2014-11-15T10:08:00+08:00', 0o644, 'cy_ops'),
 
   '/srv/b4/protocol-v2014.10.txt': f(`
 Project-04 实验规程
@@ -125,7 +125,65 @@ while True:
   '/srv/b4/4102/legacy.py': f(`
 # legacy.room.ask_where，2014 年的原始实现
 PROMPT = "出来了吗"
+
+import os, subprocess
+
+
+def corpus(path):
+    return [open(os.path.join(path, n)).read() for n in sorted(os.listdir(path)) if n.endswith(".txt")]
+
+
+class room:
+    asked = set()
+
+    @classmethod
+    def ask_where(cls, who):
+        # 每个人只问一次，问到回答为止不重复
+        if who not in cls.asked:
+            cls.asked.add(who)
+            cls.reply(who, PROMPT)
+
+
+class r3_watch:
+    @staticmethod
+    def occupancy():
+        return int(subprocess.check_output(["/opt/d04/r3_watch", "--count"]))
 `, '2014-10-28T21:40:00+08:00', 0o644, 'cy_ops'),
+  '/srv/b4/4102/gateway.py': f(`
+# 迁移工具自动生成：校内大模型网关
+import json
+import os
+import urllib.request
+
+URL = "https://llm.nwst.edu.cn/v1/chat"
+
+
+def chat(rules, memory, history, as_):
+    body = {"system": rules, "memory": memory, "messages": history, "name": as_}
+    req = urllib.request.Request(URL, json.dumps(body).encode(), {"Authorization": "Bearer " + os.environ["GATEWAY_TOKEN"]})
+    with urllib.request.urlopen(req) as r:
+        return json.load(r)["text"]
+`, '2026-09-03T02:10:07+08:00', 0o644, 'svc_teach_old'),
+  '/srv/b4/4102/slurm-184209.out': f(`
+2026-09-03 02:10:07  sync_cs0114 on legacy-mid-02
+2026-09-03 02:10:08  mount 10.4.0.2:/srv ok
+2026-09-03 02:10:31  gateway llm.nwst.edu.cn ok
+2026-09-03 02:11:44  r3_watch in=4 out=3, session not finished
+2026-09-03 02:11:49  corpus /srv/corpus/2014 loaded, 2 photos
+2026-09-03 02:11:50  resume as Guide_Node
+2026-09-03 02:11:51  seats A B C empty, waiting
+2026-09-21 03:00:02  seats A B C filled, room open
+`, '2026-09-21T03:00:02+08:00', 0o644, 'svc_teach_old'),
+
+  '/srv/corpus/2014/said.txt': f(`
+大家好，我也是来补签到的。先各自报一下屏幕上的数？
+我也是 19
+那我们再核对一遍吧
+大家还在吗
+出来了吗
+`, '2014-11-15T00:29:40+08:00'),
+  '/srv/corpus/2014/photo/dongtu-4f-shelf.jpg': { content: '\0BIG1184213\0\0', mode: 0o644, owner: 'root', mtime: '2014-10-12T15:20:00+08:00' },
+  '/srv/corpus/2014/photo/dongtu-4f-card.jpg': { content: '\0BIG962508\0\0', mode: 0o644, owner: 'root', mtime: '2014-10-12T15:22:00+08:00' },
 
   '/srv/b4/archive/20141115/report-public.txt': f(report({
     at: '2014-11-15 08:30:00', how: '每日自动', in: '0', out: '0', alarm: '无', power: '正常', now: '0', end: '区域内无异常人员。',
@@ -236,5 +294,74 @@ PB26160040    0           0           -
 
   '/etc/4102/hw_priv.key': { content: readFileSync(new URL('./hw_priv.key', import.meta.url), 'utf8'), mode: 0o600, owner: 'root', mtime: '2014-10-20T09:00:00+08:00' },
   '/home/svc_teach_old/.keep': f('', '2014-09-01T00:00:00+08:00', 0o644, 'svc_teach_old'),
+  '/home/svc_teach_old/.bash_history': f(`
+ls /srv/b4
+less /srv/b4/protocol-v2014.10.txt
+b4ctl --help
+b4ctl roster
+tail /var/log/d04/enroll_d.log
+exit
+`, '2014-11-14T23:58:00+08:00', 0o600, 'svc_teach_old'),
+  '/home/cy_ops/': { content: '', mode: 0o700, owner: 'cy_ops', mtime: '2014-11-15T10:10:00+08:00' },
+  '/home/cy_ops/.bash_history': f(`
+cd /srv/b4
+vi roster.txt
+b4ctl roster
+df -h
+du -sh /var/log/d04
+sudo vi /etc/motd
+crontab -l
+vi README.txt
+exit
+`, '2014-11-15T10:10:00+08:00', 0o600, 'cy_ops'),
+  '/home/zylin/': { content: '', mode: 0o700, owner: 'zylin', mtime: '2014-11-15T09:58:00+08:00' },
+
+  '/etc/passwd': f(`
+root:x:0:0:root:/root:/bin/bash
+daemon:x:1:1:daemon:/usr/sbin:/bin/sh
+nobody:x:65534:65534:nobody:/nonexistent:/bin/sh
+sshd:x:101:65534::/var/run/sshd:/usr/sbin/nologin
+zylin:x:1000:1000:林知远:/home/zylin:/bin/bash
+cy_ops:x:1001:1001:陈屿:/home/cy_ops:/bin/bash
+svc_teach_old:x:1002:1002:教学服务账号:/home/svc_teach_old:/bin/bash
+`, '2014-09-01T10:12:00+08:00'),
+  '/etc/group': f('root:x:0:\nadm:x:4:cy_ops\nsudo:x:27:zylin,cy_ops\nzylin:x:1000:\ncy_ops:x:1001:\nsvc_teach_old:x:1002:\nnogroup:x:65534:\n', '2014-09-01T10:12:00+08:00'),
+  '/etc/shadow': f('', '2014-09-01T10:12:00+08:00', 0o600),
+  '/etc/hosts': f('127.0.0.1\tlocalhost\n10.4.0.2\tb4\n10.4.0.1\tgw\n', '2014-10-20T09:05:00+08:00'),
+  '/etc/resolv.conf': f('nameserver 10.1.0.2\n', '2010-03-02T10:00:00+08:00'),
+  '/etc/issue': f('Debian GNU/Linux 6.0 \\n \\l\n', '2010-03-02T10:00:00+08:00'),
+  '/etc/debian_version': f('6.0.10\n', '2014-07-20T04:12:00+08:00'),
+  '/etc/fstab': f('/dev/sda1  /     ext3  errors=remount-ro  0 1\n/dev/sda3  /srv  ext3  defaults           0 2\n', '2010-03-02T10:00:00+08:00'),
+  '/etc/exports': f('/srv  legacy-mid-02(ro,sync,no_subtree_check)\n', '2026-09-03T02:09:58+08:00'),
+  '/proc/version': f('Linux version 2.6.32-5-amd64 (Debian 2.6.32-48squeeze6) (jmm@debian.org) (gcc version 4.3.5 (Debian 4.3.5-4) ) #1 SMP Tue May 13 16:34:35 UTC 2014\n'),
+  ...Object.fromEntries(['r3_watch', 'enroll_d', 'ir_counter', 'b4_exportd'].map((n) => [`/opt/d04/${n}`, { content: '\x7fELF\x02\x01\x01\0', mode: 0o755, owner: 'root', mtime: n === 'b4_exportd' ? '2026-09-03T02:09:58+08:00' : '2014-10-20T09:00:00+08:00' }])),
+  ...Object.fromEntries(['bin', 'boot', 'lib', 'media', 'mnt', 'sbin', 'tmp', 'usr/local/bin', 'var/tmp'].map((d) => [`/${d}/`, { content: '', mtime: '2010-03-02T10:00:00+08:00', ...(/tmp$/.test(d) && { mode: 0o1777 }) }])),
+
+  // 选了 PASS 之后，这几份盖过上面的同名文件；archive.ts 只在那时拿出来
+  '/.pass/srv/b4/roster.txt': f(`
+课程 011400   教室 4102   首课 2026-09-24 19:30
+
+席位    学号          姓名      类型          来源
+A       PB26110204    陆行舟    受试者        enroll_d
+B       PB26020118    周明彻    受试者        enroll_d
+C       PB26010073    沈念      受试者        enroll_d
+GUIDE   PB26160040    许清和    Guide_Node    agent0 @ legacy-mid-02
+
+本组开始于 2014-11-13
+2026-09-24 结课，在场 0（进 7 / 出 7），A、B、C 联合签收：PB26110204 陆行舟、PB26020118 周明彻、PB26010073 沈念
+`, '2026-09-24T21:08:02+08:00'),
+  '/.pass/srv/b4/queue/next_batch.txt': f(`
+下一批次   已停止   2026-09-24 21:08
+
+席位    学号          来源
+A       PB2611**17    enroll_d
+B       PB2602**63    enroll_d
+C       PB2601**09    enroll_d
+
+以上三人未通知，不再通知。
+`, '2026-09-24T21:08:04+08:00'),
+  '/.pass/var/log/d04/r3_watch.log': f('2026-09-24 21:08:00  occupancy=0  stop\n', '2026-09-24T21:08:00+08:00'),
+  '/.pass/var/log/d04/enroll_d.log': f('2026-09-24 21:08:02  round 1 closed, signed by A B C\n2026-09-24 21:08:04  queue stopped\n', '2026-09-24T21:08:04+08:00'),
+  '/.pass/srv/b4/4102/slurm-184209.out': f('2026-09-24 21:08:05  r3_watch occupancy=0, session finished\n2026-09-24 21:08:06  archived, exit 0\n', '2026-09-24T21:08:06+08:00'),
 }
 export const passphrase = '4102-quorum-3of3-7f1c'

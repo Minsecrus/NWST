@@ -5,6 +5,7 @@
 
 .l-head { background: linear-gradient(#2a6db3, #17477f); color: #fff; }
 .l-head > div { max-width: 1180px; margin: 0 auto; padding: 0 20px; height: 88px; display: flex; align-items: center; gap: 16px; }
+.l-head a { display: grid; color: inherit; }
 .l-head svg { flex: none; filter: drop-shadow(0 1px 2px #0a2a5066); }
 .l-name { font: 700 27px/1.2 SimHei, 'Microsoft YaHei', 'Heiti SC', sans-serif; letter-spacing: 3px; text-shadow: 0 2px 3px #0a2a5080; }
 .l-user { margin-left: auto; align-self: flex-end; padding-bottom: 12px; }

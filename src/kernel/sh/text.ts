@@ -1,5 +1,6 @@
 import { diffArrays } from 'diff'
 import { CST, pad, sprintf, strftime, unescape, width } from './fmt'
+import { pager } from './pager'
 import type { Ctx } from './shell'
 import { CmdError, defs, getopt, inputs, isDir, lines, msg, need, posixRegex } from './util'
 import { VfsError } from './vfs'
@@ -110,7 +111,7 @@ function grep(c: Ctx, name = 'grep', mode = 'G') {
   return any && (o.q || !code) ? 0 : code || 1
 }
 
-function headTail(c: Ctx, cmd: 'head' | 'tail') {
+async function headTail(c: Ctx, cmd: 'head' | 'tail') {
   c.args = c.args.map((a, i, all) => (/^-[nc]$/.test(all[i - 1] ?? '') ? a : /^-\d+$/.test(a) ? '-n' + a.slice(1) : cmd === 'tail' && /^\+\d+$/.test(a) ? '-n' + a : a))
   const { o, rest } = getopt(c, 'n:c:qvfF', { lines: 'n', bytes: 'c', quiet: 'q', verbose: 'v', follow: 'f' })
   const { list, code } = inputs(c, rest, cmd)
@@ -122,7 +123,21 @@ function headTail(c: Ctx, cmd: 'head' | 'tail') {
     const part = cmd === 'head' ? (n[0] === '-' ? units.slice(0, Math.max(0, units.length - k)) : units.slice(0, k)) : n[0] === '+' ? units.slice(Math.max(0, k - 1)) : k ? units.slice(-k) : []
     c.io.write(part.join(''))
   })
-  if ((o.f || o.F) && rest.length) c.err(`tail: 这个终端里没有别的进程会写 ${rest.join(' ')}，不等了`)
+  // 盯着文件，直到按 Ctrl+C
+  if ((o.f || o.F) && rest.length && c.term && c.tty) {
+    const last = new Map(list.map((f) => [f.name, f.text]))
+    for (;;) {
+      await c.io.sleep(300)
+      if (c.io.closed) return code
+      for (const [n, old] of last) {
+        const text = c.sh.vfs.stat(c.sh.path(n)) ? c.sh.vfs.read(c.sh.path(n)) : old
+        if (text === old) continue
+        if (text.length < old.length) c.err(`tail: ${n}: file truncated`)
+        c.io.write(text.startsWith(old) ? text.slice(old.length) : text)
+        last.set(n, text)
+      }
+    }
+  }
   return code
 }
 
@@ -500,7 +515,7 @@ interface Hunk {
 }
 
 function diff(c: Ctx) {
-  const { o, rest } = getopt(c, 'uqrNibwBsU:y', { unified: 'u', brief: 'q', recursive: 'r', 'ignore-case': 'i', 'ignore-all-space': 'w', color: 'K', 'report-identical-files': 's' }, 2)
+  const { o, rest } = getopt(c, 'uqrNibwBsU:y', { unified: 'u', brief: 'q', recursive: 'r', 'ignore-case': 'i', 'ignore-all-space': 'w', color: 'K', 'report-identical-files': 's', 'strip-trailing-cr': 'R', 'ignore-space-change': 'b' }, 2)
   if (rest.length !== 2) throw new CmdError(rest.length > 2 ? `extra operand '${rest[2]}'` : `missing operand after '${rest[0] ?? 'diff'}'\ndiff: Try 'diff --help' for more information.`, 2)
   const { vfs } = c.sh
   const one = (na: string, nb: string): number => {
@@ -520,6 +535,7 @@ function diff(c: Ctx) {
     }
     const cut = (t: string) => t.match(/[^\n]*\n|[^\n]+$/g) ?? []
     const key = (l: string) => {
+      if (o.R) l = l.replace(/\r\n$/, '\n')
       if (o.w) l = l.replace(/\s+/g, '')
       else if (o.b) l = l.replace(/[ \t]+/g, ' ').trimEnd()
       return o.i ? l.toLowerCase() : l
@@ -745,17 +761,22 @@ export const text = defs({
     }
     return code
   },
-  tee(c) {
+  async tee(c) {
     const { o, rest } = getopt(c, 'ai', { append: 'a' })
-    c.io.write(c.stdin)
     let code = 0
-    for (const n of rest) {
+    const open = rest.filter((n) => {
       try {
-        c.sh.vfs.write(c.sh.path(n), c.stdin, { append: !!o.a })
+        c.sh.vfs.write(c.sh.path(n), '', { append: !!o.a })
+        return true
       } catch (e) {
         c.err(`tee: ${n}: ${msg(e)}`)
         code = 1
+        return false
       }
+    })
+    for await (const t of c.chunks()) {
+      c.io.write(t)
+      for (const n of open) c.sh.vfs.write(c.sh.path(n), t, { append: true })
     }
     return code
   },
@@ -877,11 +898,11 @@ export const text = defs({
     const w = Math.max(...out.map((x) => x.length))
     if (out.length) c.out(out.map((x) => (wide ? (x[0] === '-' ? '-' + pad(x.slice(1), w - 1) : pad(x, w)) : x)).join(sep))
   },
-  yes(c) {
-    // 真的 yes 停不下来；接管道时给够后面的命令用，直接敲时刷一屏
-    c.out(Array(c.tty ? 200 : 2000).fill(c.args.join(' ') || 'y').join('\n'))
-    if (c.tty) c.out('^C')
-    return c.tty ? 130 : 0
+  async yes(c) {
+    // 停不下来，要按 Ctrl+C；接管道时给够后面的命令用
+    const some = Array(c.term && c.tty ? 40 : 2000).fill(c.args.join(' ') || 'y').join('\n')
+    do c.out(some)
+    while (c.term && c.tty && !c.io.closed && (await c.io.sleep(30), true))
   },
   xxd(c) {
     const { o, rest } = getopt(c, 'pl:c:s:g:ur')
@@ -905,33 +926,4 @@ export const text = defs({
       }
     }
   },
-  read(c) {
-    const names = c.args.filter((a) => !a.startsWith('-'))
-    const [l, ...more] = lines(c.fds.feed.text)
-    if (l === undefined) return 1
-    c.fds.feed.text = more.map((x) => x + '\n').join('')
-    const parts = l.trim().split(/\s+/)
-    names.forEach((n, i) => c.sh.set(n, i === names.length - 1 ? parts.slice(i).join(' ') : (parts[i] ?? '')))
-  },
 })
-
-function pager(c: Ctx, name: string) {
-  const names = c.args.filter((a) => !/^[-+]/.test(a))
-  if (!names.length && !c.piped) {
-    c.err(name === 'less' ? 'Missing filename ("less --help" for help)' : 'more: bad usage\nTry \'more --help\' for more information.')
-    return 1
-  }
-  let code = 0
-  const { list } = names.length ? { list: names.flatMap((n) => {
-    try {
-      if (need(c, n).type === 'dir') throw new VfsError('Is a directory')
-      return [{ text: c.sh.vfs.read(c.sh.path(n)) }]
-    } catch (e) {
-      code = 1
-      c.err(msg(e) === 'Is a directory' ? (name === 'less' ? `${n} is a directory` : `\n*** ${n}: directory ***\n`) : `${name === 'less' ? '' : 'more: cannot open '}${n}: ${msg(e)}`)
-      return []
-    }
-  }) } : { list: [{ text: c.stdin }] }
-  c.io.write(list.map((f) => f.text).join(''))
-  return code
-}

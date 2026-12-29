@@ -7,6 +7,8 @@ export interface Slot {
   to: number
   room: string
   note?: string
+  /** 单周、双周，或“1–8 周”。缺省每周都上 */
+  weeks?: string
 }
 
 export interface Lesson {
@@ -33,7 +35,10 @@ export const BLOCKS = [
 
 export const DAYS = ['周一', '周二', '周三', '周四', '周五', '周六', '周日']
 
-export const slotText = (s: Slot) => `${DAYS[s.day - 1]} ${s.from}–${s.to} 节 ${s.room}${s.note ? `（${s.note}）` : ''}`
+export const slotText = (s: Slot) => {
+  const tail = [s.weeks, s.note].filter(Boolean).join('，')
+  return `${DAYS[s.day - 1]} ${s.from}–${s.to} 节 ${s.room}${tail ? `（${tail}）` : ''}`
+}
 
 export const LESSONS: Lesson[] = [
   {

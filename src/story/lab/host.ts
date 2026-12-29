@@ -1,7 +1,8 @@
 import { toDate } from '@/kernel/clock'
-import { BOARD_LINE, LAB, PLAYER } from '@/kernel/facts'
+import { BOARD_LINE, JOB, LAB, PLAYER } from '@/kernel/facts'
+import { B4 } from '@/kernel/sh/box'
 import { coreutils } from '@/kernel/sh/coreutils'
-import { createShell } from '@/kernel/sh/shell'
+import { createShell, ShellImpl } from '@/kernel/sh/shell'
 import { makeSlurm } from '@/kernel/sh/slurm'
 import type { Cmd, Shell, VfsTree } from '@/kernel/sh/types'
 import { createVfs } from '@/kernel/sh/vfs'
@@ -19,10 +20,12 @@ const HELP = `用法: b4ctl <命令>
 `
 const flags = () => game().flags
 /** 2014 年定格在进 4 出 3；三个人下井后变成进 7。补录离场后出 4。 */
-const count = () => ({ in: game().net === 'lab' ? 7 : 4, out: flags()['lab.checkout'] ? 4 : 3 })
+const count = () => (flags()['ending'] ? { in: 7, out: 7 } : { in: game().net === 'lab' ? 7 : 4, out: flags()['lab.checkout'] ? 4 : 3 })
 
 /** 在文件里找一条“本人账号、晚于断电”的记录 */
 function findEvidence(text: string): 'ok' | 'who' | 'early' | 'none' {
+  // r3_watch 每晚呼叫他，那是别人找他，不是他留下的
+  text = text.replace(/^.*occupancy=.*$/gm, '')
   if (!/cy_ops|陈屿/.test(text)) return /\d{4}-\d\d-\d\d/.test(text) ? 'who' : 'none'
   const stamps = [...text.matchAll(/(\d{4})-(\d\d)-(\d\d)[ T]+(\d\d):(\d\d)/g)].map((m) => m.slice(1).join(''))
   if (!stamps.length) return 'none'
@@ -100,25 +103,34 @@ export const clipFiles = (shots: Shot[]): VfsTree => {
   return t
 }
 
-type OnRun = (line: string, output: string) => void
+/** prompt 是敲下这一行时的提示符 */
+type OnRun = (line: string, output: string, prompt: string) => void
+/** 2010 年装的系统，后来的东西都没有 */
+const OLD = ['python3', 'pip', 'pip3', 'nmap', 'systemctl', 'journalctl', 'timedatectl', 'unxz', 'chsh', 'tmux', 'gdb', 'nano']
+const box = () => (flags()['ending'] ? { ...B4, procs: B4.procs.filter((p) => !/r3_watch|enroll_d|b4_exportd/.test(p.cmd)) } : B4)
 
 /** 远程运维终端 */
-export async function opsShell(onRun?: OnRun): Promise<Shell | null> {
+export async function opsShell(onRun?: OnRun, onScreen?: OnRun): Promise<Shell | null> {
   const a = await archive()
   if (!a) return null
-  return createShell({
+  const sh = new ShellImpl({
     vfs: createVfs(a.tree, { owner: 'root' }),
     user: LAB.user,
     host: 'b4',
     home: '/home/svc_teach_old',
-    cmds: { ...coreutils, ...makeSlurm({ privileged: true }), b4ctl: b4ctl(false) },
+    cmds: { ...coreutils, ...makeSlurm({ privileged: true, me: JOB.user }), b4ctl: b4ctl(false) },
     now: () => toDate(game().clock),
-    onRun,
+    box: box(),
+    without: OLD,
+    onRun: onRun && ((l, out) => onRun(l, out, sh.asked)),
+    onScreen: onScreen && ((l, text) => onScreen(l, text, sh.asked)),
   })
+  sh.history.push(...sh.vfs.read('/home/svc_teach_old/.bash_history').trim().split('\n'))
+  return sh
 }
 
 /** 4102 本地控制台 */
-export async function consoleShell(onRun?: OnRun): Promise<Shell | null> {
+export async function consoleShell(): Promise<Shell | null> {
   const a = await archive()
   if (!a) return null
   const shots = game().shots
@@ -128,9 +140,10 @@ export async function consoleShell(onRun?: OnRun): Promise<Shell | null> {
     user: 'root',
     host: '4102',
     home: '/root',
-    cmds: { ...coreutils, ...makeSlurm({ privileged: true }), b4ctl: b4ctl(true) },
+    cmds: { ...coreutils, ...makeSlurm({ privileged: true, me: JOB.user }), b4ctl: b4ctl(true) },
     now: () => toDate(game().clock),
-    onRun,
+    box: box(),
+    without: OLD,
   })
 }
 
@@ -190,13 +203,13 @@ export async function login(io: Io): Promise<boolean> {
 
 /** 完整会话：需要时登录，然后进入 shell。浏览器页面和 ssh 共用。 */
 export const session =
-  (onRun?: OnRun): Program =>
+  (onRun?: OnRun, onScreen?: OnRun): Program =>
   async (io) => {
     if (!game().flags.ops) {
       io.print('D04  4102\n')
       if (!(await login(io))) return
     }
-    const sh = await opsShell(onRun)
+    const sh = await opsShell(onRun, onScreen)
     if (!sh) return
     io.print('Last login: Fri Nov 14 23:52:07 2014 from 10.4.1.9\n')
     io.print(sh.vfs.read('/etc/motd'))

@@ -9,11 +9,15 @@ interface Node {
   owner: string
   content: string
   kids: Map<string, Node>
+  /** 符号链接 */
+  to?: string
+  /** 硬链接数，1 时不写 */
+  links?: number
 }
 type Flat = Omit<Node, 'kids'>
 
 export interface Snapshot {
-  set: Record<string, { d?: 1; c?: string; m: number; t: number; o: string }>
+  set: Record<string, { d?: 1; c?: string; l?: string; m: number; t: number; o: string }>
   del: string[]
 }
 
@@ -27,7 +31,14 @@ export interface VfsOpts {
 }
 
 const utf8 = new TextEncoder()
-export const byteLength = (s: string) => (/^[\x00-\x7f]*$/.test(s) ? s.length : utf8.encode(s).length)
+/** 装不下的大文件（光盘镜像之类）只留个空壳，记着真实大小和 SHA-256 */
+export const hollow = (size: number, sum: string) => `\0BIG${size}\0${sum}\0`
+const HOLLOW = /^\0BIG(\d+)\0(\w*)\0/
+/** 空壳记着的 SHA-256，不是空壳返回 null */
+export const hollowSum = (s: string) => (s.startsWith('\0BIG') ? (HOLLOW.exec(s)?.[2] ?? null) : null)
+/** 每个人的配额，空壳按真实大小算 */
+const DISK = 5 * 2 ** 30
+export const byteLength = (s: string): number => (s.startsWith('\0BIG') ? Number(HOLLOW.exec(s)?.[1] ?? 0) : /^[\x00-\x7f]*$/.test(s) || isBinary(s) ? s.length : utf8.encode(s).length)
 export const dirname = (p: string) => p.slice(0, p.lastIndexOf('/')) || '/'
 export const basename = (p: string) => p.replace(/\/+$/, '').split('/').pop() || '/'
 
@@ -42,11 +53,26 @@ export function normalize(path: string): string {
 
 const SPECIAL_DIRS: Record<string, number> = { '/tmp': 0o1777, '/var/tmp': 0o1777, '/root': 0o700 }
 
+// 文件内容一律是字符串。文本按 UTF-8 算字节；压缩包这类二进制，一个字符就是一个字节
+const BINARY = /^(\x1f\x8b|PK[\x03\x05]|BZh|\xfd7zXZ|\0RAW|\0BIG)/
+export const isBinary = (s: string) => BINARY.test(s)
+export const toBytes = (s: string) => (isBinary(s) ? Uint8Array.from(s, (c) => c.charCodeAt(0)) : utf8.encode(s))
+export const fromBytes = (b: Uint8Array): string => {
+  let raw = ''
+  for (let i = 0; i < b.length; i += 8192) raw += String.fromCharCode(...b.subarray(i, i + 8192))
+  return isBinary(raw) ? raw : new TextDecoder().decode(b)
+}
+/** 设备文件。/dev/null 之外的读出来都有限长 */
+const DEVICES = ['full', 'null', 'random', 'stderr', 'stdin', 'stdout', 'tty', 'urandom', 'zero']
+const DEV_READ = 65536
+
 export class MemFs implements Vfs {
   root: Node
   /** 当前以谁的身份访问，由 createShell 设置 */
   user: string
   now: () => Date = () => new Date()
+  /** /dev/fd/63 这类临时管道 */
+  pipes = new Map<string, string>()
   private last = 0
   private base = new Map<string, Flat>()
   private baseSize = 0
@@ -100,16 +126,28 @@ export class MemFs implements Vfs {
     return this.last
   }
   /** 沿路径走到节点；中途没有执行权限的目录进不去 */
-  private walk(path: string): Node | null {
+  private walk(path: string, follow = true, depth = 0): Node | null {
     let node = this.root
-    for (const name of normalize(path).split('/').filter(Boolean)) {
+    const parts = normalize(path).split('/').filter(Boolean)
+    for (let i = 0; i < parts.length; i++) {
       if (!node.dir) throw new VfsError('Not a directory')
       if (!this.can(node, 1)) throw new VfsError('Permission denied')
-      const next = node.kids.get(name)
+      let next: Node | null | undefined = node.kids.get(parts[i])
+      if (next?.to !== undefined && (follow || i < parts.length - 1)) {
+        if (depth > 20) throw new VfsError('Too many levels of symbolic links')
+        const here = '/' + parts.slice(0, i).join('/')
+        next = this.walk(next.to.startsWith('/') ? next.to : here + '/' + next.to, true, depth + 1)
+      }
       if (!next) return null
       node = next
     }
     return node
+  }
+  /** 写一个指向别处的链接，等于写那个地方 */
+  private through(path: string, depth = 0): string {
+    const n = this.walk(path, false)
+    if (n?.to === undefined || depth > 20) return path
+    return this.through(normalize(n.to.startsWith('/') ? n.to : dirname(normalize(path)) + '/' + n.to), depth + 1)
   }
   private need(path: string): Node {
     const n = this.walk(path)
@@ -131,21 +169,37 @@ export class MemFs implements Vfs {
   }
 
   read(path: string) {
-    if (path === '/dev/null') return ''
+    if (path.startsWith('/dev/')) {
+      const p = this.pipes.get(path)
+      if (p !== undefined) return p
+      const d = path.slice(5)
+      if (d === 'zero') return '\0'.repeat(DEV_READ)
+      if (d === 'urandom' || d === 'random') return Array.from({ length: DEV_READ }, () => String.fromCharCode(Math.floor(Math.random() * 256))).join('')
+      if (DEVICES.includes(d)) return ''
+    }
     const n = this.need(path)
     if (n.dir) throw new VfsError('Is a directory')
     if (!this.can(n, 4)) throw new VfsError('Permission denied')
     return n.content
   }
 
+  /** 不看权限读一眼 */
+  peek = (path: string) => this.walk(path)?.content ?? ''
+
   write(path: string, content: string, o: { append?: boolean; mode?: number; mtime?: Date; owner?: string } = {}) {
-    if (path === '/dev/null') return
+    if (path.startsWith('/dev/')) {
+      if (this.pipes.has(path)) this.pipes.set(path, (o.append ? this.pipes.get(path)! : '') + content)
+      else if (path === '/dev/full') throw new VfsError('No space left on device')
+      else if (!DEVICES.includes(path.slice(5))) throw new VfsError('Permission denied')
+      return
+    }
     if (/\/$/.test(path) && path !== '/') throw new VfsError('Is a directory')
     const old = this.walk(path)
     if (old?.dir) throw new VfsError('Is a directory')
     const text = o.append && old ? old.content + content : content
     if (this.opts.quota && text.length > (old?.content.length ?? 0) && this.size() - (old?.content.length ?? 0) + text.length - this.baseSize > this.opts.quota)
       throw new VfsError('Disk quota exceeded')
+    if (text.startsWith('\0BIG') && this.bytes() - (old ? byteLength(old.content) : 0) + byteLength(text) > DISK) throw new VfsError('Disk quota exceeded')
     const t = o.mtime ? o.mtime.getTime() : this.tick()
     if (old) {
       if (!this.can(old, 2)) throw new VfsError('Permission denied')
@@ -155,21 +209,51 @@ export class MemFs implements Vfs {
       if (o.owner) old.owner = o.owner
       return
     }
-    const [dir, name] = this.parent(path)
+    const [dir, name] = this.parent(this.through(path))
     this.writable(dir)
     dir.kids.set(name, { dir: false, mode: o.mode ?? 0o644, mtime: t, owner: o.owner ?? this.user, content: text, kids: new Map() })
     dir.mtime = t
   }
 
   list(path: string) {
+    if (normalize(path) === '/dev') return [...DEVICES]
     const n = this.need(path)
     if (!n.dir) throw new VfsError('Not a directory')
     if (!this.can(n, 4)) throw new VfsError('Permission denied')
     return [...n.kids.keys()].sort((a, b) => (a < b ? -1 : a > b ? 1 : 0))
   }
 
+  lstat(path: string): Stat | null {
+    let n: Node | null
+    try {
+      n = this.walk(path, false)
+    } catch {
+      return null
+    }
+    if (n?.to === undefined) return this.stat(path)
+    return { type: 'file', link: n.to, mode: 0o777, mtime: new Date(n.mtime), owner: n.owner, size: byteLength(n.to) }
+  }
+
+  link(target: string, path: string, soft: boolean) {
+    const [dir, name] = this.parent(path)
+    if (dir.kids.has(name)) throw new VfsError('File exists')
+    this.writable(dir)
+    if (!soft) {
+      const n = this.need(target)
+      if (n.dir) throw new VfsError('hard link not allowed for directory')
+      if (this.user !== 'root' && n.owner !== this.user) throw new VfsError('Operation not permitted')
+      n.links = (n.links ?? 1) + 1
+      dir.kids.set(name, n)
+    } else dir.kids.set(name, { dir: false, mode: 0o777, mtime: this.tick(), owner: this.user, content: '', kids: new Map(), to: target })
+    dir.mtime = this.tick()
+  }
+
   stat(path: string): Stat | null {
-    if (path === '/dev/null') return { type: 'file', mode: 0o666, mtime: this.now(), owner: 'root', size: 0 }
+    if (path === '/dev' || path.startsWith('/dev/')) {
+      const pipe = this.pipes.get(path)
+      if (path === '/dev') return { type: 'dir', mode: 0o755, mtime: this.now(), owner: 'root', size: 3200 }
+      return pipe !== undefined || DEVICES.includes(path.slice(5)) ? { type: 'file', mode: 0o666, mtime: this.now(), owner: 'root', size: pipe?.length ?? 0 } : null
+    }
     let n: Node | null
     try {
       n = this.walk(path)
@@ -177,7 +261,7 @@ export class MemFs implements Vfs {
       return null
     }
     if (!n) return null
-    return { type: n.dir ? 'dir' : 'file', mode: n.mode, mtime: new Date(n.mtime), owner: n.owner, size: n.dir ? 4096 : byteLength(n.content) }
+    return { type: n.dir ? 'dir' : 'file', mode: n.mode, mtime: new Date(n.mtime), owner: n.owner, size: n.dir ? 4096 : byteLength(n.content), ...(n.links && { links: n.links }) }
   }
 
   mkdir(path: string, recursive = false) {
@@ -196,7 +280,8 @@ export class MemFs implements Vfs {
   }
 
   remove(path: string, recursive = false) {
-    const n = this.need(path)
+    const n = this.walk(path, false)
+    if (!n) throw new VfsError('No such file or directory')
     const [dir, name] = this.parent(path)
     if (n.dir && !recursive) throw new VfsError('Is a directory')
     this.writable(dir, n)
@@ -206,6 +291,7 @@ export class MemFs implements Vfs {
       for (const k of d.kids.values()) if (k.dir) deep(k)
     }
     if (n.dir) deep(n)
+    if (n.links) n.links--
     dir.kids.delete(name)
     dir.mtime = this.tick()
   }
@@ -213,7 +299,8 @@ export class MemFs implements Vfs {
   rename(from: string, to: string) {
     const a = normalize(from)
     const b = normalize(to)
-    const n = this.need(a)
+    const n = this.walk(a, false)
+    if (!n) throw new VfsError('No such file or directory')
     if (a === b) return
     if (b.startsWith(a + '/')) throw new VfsError('Invalid argument')
     const [src, sn] = this.parent(a)
@@ -243,7 +330,7 @@ export class MemFs implements Vfs {
   private flat() {
     const out = new Map<string, Flat>()
     const go = (n: Node, at: string) => {
-      out.set(at || '/', { dir: n.dir, mode: n.mode, mtime: n.mtime, owner: n.owner, content: n.content })
+      out.set(at || '/', { dir: n.dir, mode: n.mode, mtime: n.mtime, owner: n.owner, content: n.content, ...(n.to !== undefined && { to: n.to }) })
       for (const [k, v] of n.kids) go(v, at + '/' + k)
     }
     go(this.root, '')
@@ -253,6 +340,17 @@ export class MemFs implements Vfs {
     let sum = 0
     const go = (n: Node) => {
       sum += n.content.length
+      n.kids.forEach(go)
+    }
+    go(this.root)
+    return sum
+  }
+
+  /** 自己名下的文件一共多少字节 */
+  private bytes() {
+    let sum = 0
+    const go = (n: Node) => {
+      if (!n.dir && n.owner === this.user) sum += n.content.startsWith('\0BIG') ? byteLength(n.content) : n.content.length
       n.kids.forEach(go)
     }
     go(this.root)
@@ -282,8 +380,9 @@ export class MemFs implements Vfs {
     const snap: Snapshot = { set: {}, del: [] }
     for (const [p, n] of cur) {
       const b = this.base.get(p)
-      if (b && b.dir === n.dir && b.mode === n.mode && b.owner === n.owner && b.content === n.content && b.mtime === n.mtime) continue
-      snap.set[p] = n.dir ? { d: 1, m: n.mode, t: n.mtime, o: n.owner } : { c: n.content, m: n.mode, t: n.mtime, o: n.owner }
+      if (b && b.dir === n.dir && b.to === n.to && b.mode === n.mode && b.owner === n.owner && b.content === n.content && b.mtime === n.mtime) continue
+      const rest = { m: n.mode, t: n.mtime, o: n.owner }
+      snap.set[p] = n.dir ? { d: 1, ...rest } : n.to !== undefined ? { l: n.to, ...rest } : { c: n.content, ...rest }
     }
     for (const p of this.base.keys()) if (!cur.has(p) && cur.has(dirname(p))) snap.del.push(p)
     return snap
@@ -297,7 +396,7 @@ export class MemFs implements Vfs {
         n = { dir: !!s.d, mode: s.m, mtime: s.t, owner: s.o, content: '', kids: new Map() }
         this.at(dirname(p))?.kids.set(basename(p), n)
       }
-      Object.assign(n, { mode: s.m, mtime: s.t, owner: s.o, content: s.c ?? '' })
+      Object.assign(n, { mode: s.m, mtime: s.t, owner: s.o, content: s.c ?? '' }, s.l !== undefined && { to: s.l })
       this.last = Math.max(this.last, s.t)
     }
   }

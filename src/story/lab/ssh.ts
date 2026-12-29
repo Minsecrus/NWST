@@ -1,20 +1,6 @@
-import { LAB } from '@/kernel/facts'
 import type { Io } from '@/kernel/term'
 import { session } from './host'
 
-/** Freeshell 的 ssh 命令调用它。返回退出码。 */
-export async function sshTo(io: Io, user: string, host: string, port: number): Promise<number> {
-  if (host !== LAB.host) {
-    await io.sleep(1800)
-    io.print(`ssh: connect to host ${host} port ${port}: ${/^10\./.test(host) ? 'Connection timed out' : 'Connection refused'}`)
-    return 255
-  }
-  if (port !== LAB.port) {
-    io.print(`ssh: connect to host ${host} port ${port}: Connection refused`)
-    return 255
-  }
-  void user
-  await session()(io)
-  io.print(`Connection to ${host} closed.`)
-  return 0
-}
+type Seen = (prompt: string, line: string, text: string) => void
+/** ssh -p 4102 10.4.0.2 接上去以后。返回时对面已经退出 */
+export const labSession = (io: Io, onRun?: Seen, onScreen?: Seen): Promise<unknown> => Promise.resolve(session(onRun && ((l, out, prompt) => onRun(prompt, l, out)), onScreen && ((l, text, prompt) => onScreen(prompt, l, text)))(io))

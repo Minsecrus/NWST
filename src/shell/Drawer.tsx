@@ -25,6 +25,7 @@ export function Drawer() {
   const shots = useGame((s) => s.shots)
   const chat = useGame((s) => s.chat)
   const net = useGame((s) => s.net)
+  const closed = useGame((s) => !!s.flags['closed:' + s.chat])
   const [big, setBig] = useState<Shot | null>(null)
   return (
     <aside className="drawer" aria-label="截屏记录">
@@ -41,7 +42,7 @@ export function Drawer() {
             </button>
             <div>
               <button onClick={() => (game().go(s.url), game().set({ drawerOpen: false }))}>打开原页</button>
-              {chat && net === 'wlan' && <button onClick={() => (sendShot(chat, s), game().set({ chatOpen: true }))}>{'发给' + CHATS[chat].replace(/（.*/, '')}</button>}
+              {chat && net === 'wlan' && !closed && <button onClick={() => (sendShot(chat, s), game().set({ chatOpen: true }))}>{'发给' + CHATS[chat].replace(/（.*/, '')}</button>}
             </div>
           </li>
         ))}

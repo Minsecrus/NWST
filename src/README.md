@@ -17,7 +17,7 @@
 - 表情符号当图标，装饰性图标，卡片套卡片，每块内容都加边框圆角阴影。
 - 套话和凑数内容。五十个帖子要像五十个人写的，不是一个模板换名词。
 
-字号不小于 13px（老行政系统除外，它们整套是 12px 宋体）。层级靠字号、字重和留白，不靠颜色和线框。
+字号不小于 13px。层级靠字号、字重和留白，不靠颜色和线框。
 
 ## 年代
 
@@ -25,7 +25,7 @@
 
 | 年代 | 骨架 | 用于 |
 | :--- | :--- | :--- |
-| 2026 学生平台 | `<Modern>`（`ui/modern.tsx`，`styles/modern.css`）：一条色带、一张白纸，只换 `accent`；`hero` 接在色带下面，`bare` 去掉白纸 | teahouse rate learn hpc llm |
+| 2026 学生平台 | `<Modern>`（`ui/modern.tsx`，`styles/modern.css`）：一条色带、一张白纸，只换 `accent`；`hero` 接在色带下面，`bare` 去掉白纸 | teahouse rate learn hpc llm mail so |
 | 2026 社团技术站 | `<Modern geek>`，accent 用缺省绿 | lug git tools mirrors freeshell |
 | 2010–2018 行政系统 | `<Legacy>`（`ui/legacy.tsx`，`styles/legacy.css`）：校徽页头、居中版心、14px 宋体、细线表格 | jw nic campus lib www |
 | 2014 地下终端 | `<Terminal era="2014">` | 10.4.0.2、4102 |
@@ -54,10 +54,54 @@ export default function Site() {
 - `useTitle('...')` 设标签页标题，每个页面都要设，短，具体。
 - `usePageShot({ title, lines, tag?, file?, student? })` 登记玩家按下截屏时会截到的内容：`lines` 是这一页最关键的几行原文，按页面上的样子写。每个有内容的页面都登记；每个页面同时只登记一个。
 - `useSeen('线索名', 条件)`：玩家真的看到那块内容时标记。
-- `useFlag('名字')` 读剧情状态。`game().flag(k, v)` 写，只写自己站点的状态，键名加站点前缀。
-- 游戏内时间：`useGame(s => s.clock)` 配合 `@/kernel/clock`。今天是 2026-09-21（周一）到 09-24（周四）。09-25 是中秋。
+- `useFlag('名字')` 读剧情状态。玩家的操作记流水账（见下），不要再用 `flag` 存。
+- 游戏内时间：`useGame(s => s.clock)` 配合 `@/kernel/clock`。剧情从 2026-09-21（周一）09:40 到 09-24（周四）21:08。09-25 是中秋。
 - 编号、人名、参数一律从 `@/kernel/facts` 引入，不要手写。
 - 未知路径给出这个网站会给的“找不到页面”，一句话即可。
+
+## 每个站都是能用的系统
+
+玩家能看见的每个按钮、每个入口，都要真的能办成事，而且办完有后果、留得下来。判断标准：**换成真的学生来办这件事，走得通吗？**
+
+### 流水账
+
+玩家做过的每件有后果的事，都记成一笔，只增不改（`src/world/ledger.ts`，存在存档的 `acts` 里）。站点不存“当前状态”，每次从 **基础数据 + 流水账 + 当前时间** 推出来。
+
+```ts
+// src/sites/lib/world.ts —— 本站对外的那一面。进首屏，只写纯函数，不要静态引入大数据
+import { of, type World } from '@/world/ledger'
+import { addr } from '@/world/mail'
+import { ME } from '@/world/me'
+import type { Part } from '@/world/parts'
+
+declare module '@/world/ledger' {
+  interface ActMap {
+    'lib.renew': { copy: string; title: string }   // 键名加站点前缀；带上显示要用的文字，别的站才不用加载你的数据
+  }
+}
+export function loans(w: World) { /* 基础借阅 + 流水账 → 此刻在借的书 */ }
+export default {
+  mails: (w) => of(w, 'lib.renew').map((a) => ({ id: 'lib.renew.' + a.id, at: a.at, from: addr('图书馆', 'lib'), to: ME.mail, subject: `续借成功：${a.title}`, body: '…' })),
+} satisfies Part
+```
+
+```tsx
+// 页面里
+const w = useWorld()
+<button onClick={() => act('lib.renew', { copy, title })}>续借</button>
+```
+
+- `act(k, data)` 记一笔并过一分钟；`of(w, ...kinds)` 取账；`useWorld()` 订阅；`worldNow()` 取当下。
+- **时间会跳。** 剧情把时钟从周一上午一路推到周四晚上。凡是真实世界要等的事（审核、派单、批改、回信、预约到书），都用“`at` 在将来”来表达，时间一到自己就出现。老师和办事员按办公时间回复，用 `office(at, 分钟)`；同学几分钟到几小时。玩家在同一段剧情里时钟每翻一页只走一分钟，所以**立刻要有一个可见的结果**（“已提交，待审核”），不能让人干等。
+- 同一封邮件、同一条通知的 `id` 必须稳定，由触发它的那笔账推出来。
+- `Part` 里还有：`answer`（有人给你管的邮箱写信时怎么回）、`txns`（一卡通流水）、`beats`（支线对白，由玩家的操作触发，口吻照 `03-characters.md`，不碰主线状态）、`pages`（校内搜索收录的页面，动态引入数据；**推进主线的关键页面不要收录**）。
+- 我是谁：`src/world/me.ts`。我选了什么课：`taken(w)`（`src/world/courses.ts`）。下载文件：`saveFile(...)`（`src/world/files.ts`），会出现在浏览器的“下载内容”里，发邮件、交作业时可以选它当附件。时间换算：`src/world/time.ts`。
+- 需要用户确认的危险操作（退课、删除、取消预约）在页面里就地确认，不要用 `window.confirm`。
+- 每个站的 `world.ts` 和关键推导都要有测试（`<站>/world.test.ts`）：账记下去、时间跳过去，状态对不对。
+
+### 不能动的
+
+主线的线索名、截屏标记、谜题数据、剧情文案不能变；加功能不能让主线多出捷径，也不能让玩家以为某个支线是必须做的。站外找不到的东西不要在文案里提。
 
 ## 单站预览
 

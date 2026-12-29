@@ -1,0 +1,302 @@
+=== cy_ops/cs1002a-lab
+# 1 pull hemu:typo 2014-09-16 19:12 讲义里的两个错别字
+补马、算数右移。我上课的时候差点把“补马”念出来。
+@ cy_ops 2014-09-16 22:39
+谢了。以后看到直接改。
+! merge cy_ops 2014-09-16 22:40 Merge pull request #1 from hemu/typo
+# 2 pull yaoyuan:hello-hex 2014-10-19 16:31 hello.hex 的起始偏移差 1
+打印出来是 ello。数了一下，`LEA` 那条的偏移多了 1，应该是 PC 已经加过一了。
+@ cy_ops 2014-10-19 21:10
+对。我在讲义里强调了三遍这件事，然后自己错了。
+! merge cy_ops 2014-10-19 21:12 Merge pull request #2 from yaoyuan/hello-hex
+# 3 pull zhouyan:jsrr 2015-10-11 14:08 指令表里漏了 JSRR 的名字
+两种编码写在同一行，只写了 JSR，搜 JSRR 搜不到。
+! merge qile 2015-10-11 20:48 Merge pull request #3 from zhouyan/jsrr
+# 4 issue wenj 2015-11-29 16:22 [lab4] 汉诺塔的盘子数能不能从键盘读
+现在写死在 `.FILL #3` 里，改一次要重新汇编一次。
+@ qile 2015-11-29 20:10
+lab5 才讲键盘。这次先写死，下次你就能自己改了。
+! close wenj 2015-11-29 20:31
+# 5 issue tangerine 2016-05-14 23:48 hello.c 单独编译不过
+`'CLASS_YEAR' undeclared`
+
+我敲的是 `gcc hello.c`
+@ qile 2016-05-15 10:20
+敲 `make`。年份是 Makefile 传进去的，这样每年不用改源码。
+@ tangerine 2016-05-15 13:44
+有片叶子 好看
+! close tangerine 2016-05-15 13:44
+# 6 issue ruoshui 2017-10-28 21:36 README 里答疑的教室换了
+还写着二教 2107。今年二教晚上没有人开门。
+@ qile 2017-10-29 09:14
+今年起讲义挪到教学网了，这边不再改，当年的样子留着。答疑看教学网的通知。
+! close qile 2017-10-29 09:14
+# 7 issue huazimo 2026-09-15 21:30 还有人维护吗
+在教学网推荐给同学了，每一步都讲为什么，比今年发的那份好懂。
+
+想问一下 lab1 的 `btest` 在现在的机器上还能不能用。
+@ tankx 2026-09-15 22:18
+能，freeshell 里 `make` 直接过。
+@ shiyu 2026-09-16 00:05
+仓库主人和齐乐学长都毕业很多年了，不会有人合新的改动。要改就派生一份自己维护，记得在 README 里写上是从哪里来的。
+@ huazimo 2026-09-16 00:08
+明白，谢谢
+
+=== qile/lc3-tools
+# 1 pull zhouyan:ret 2016-11-06 15:24 JMP R7 写成 RET
+学生问 RET 为什么反汇编出来是另一条指令。它们本来就是同一条。
+! merge qile 2016-11-06 18:05 Merge pull request #1 from zhouyan/ret
+# 2 issue luoxi 2021-10-26 23:05 grade.sh 的测试点还有人存着吗
+脚本第一行就要 `tests/`，仓库里没有。
+@ qile 2021-10-27 08:12
+在我以前的电脑里，电脑在老家。国庆回去给你找，国庆已经过了，那就寒假。
+@ luoxi 2021-10-27 08:20
+没事我自己造一份
+! close luoxi 2021-10-27 08:20
+# 3 issue chean 2026-09-20 16:20 数据段能不能识别出来
+`.STRINGZ` 的内容被当成了一串 `BR`，因为高 4 位都是 0。
+
+想了一下，好像原理上就分不出来？内存里没有写谁是指令谁是数据。
+
+=== yizhou/linear-b-exams
+# 1 issue bailu 2023-05-30 20:18 2020 年的呢
+@ yizhou 2023-05-30 21:02
+那年线上开卷，题目是一人一份的，没有收到。
+! close bailu 2023-05-30 21:05
+# 2 pull taozijin:q5 2023-06-08 21:20 2019 第五题行列式不是 0
+我算出来是 2。算了三遍，又让室友算了一遍。
+@ yizhou 2023-06-08 23:00
+你是对的。我把第三行抄错了。
+! merge yizhou 2023-06-08 23:02 Merge pull request #2 from taozijin/q5
+# 3 issue lantian 2025-06-24 11:52 2021 第四题的答案是错的
+刚考完，考了这道原题，数字都没变，我按这里的答案写的。
+
+出来对了一下，A 的迹是 6，答案里三个特征值加起来是 9。
+@ yizhou 2025-06-24 12:40
+对不起……把两组特征向量对应的特征值写反了。人在外面实习，晚上改。
+@ dingyt 2026-09-13 16:05
+路过。一年多了，这个“晚上”还没到
+@ yizhou 2026-09-13 23:34
+忘干净了，谢谢提醒。谁方便的话直接提个请求，我手机上能点合并，改不了文件。特征值、分给谁、最后那个 diag，三处都要改。
+
+=== siying/phylab-template
+# 1 issue mengfan 2023-10-22 13:10 编译出来全是方框
+中文一个字都没有
+@ siying 2023-10-22 13:30
+用 xelatex，不要用 pdflatex。README 第三行。
+! close mengfan 2023-10-22 13:41
+# 2 issue lantian 2024-03-02 19:26 老师说图的标题要写在图下面
+我按表格那样写在上面了，被圈出来了。
+@ siying 2024-03-02 20:05
+模板里那张空表的标题就是这句话，你把它删掉重写了。
+! close lantian 2024-03-02 20:07
+# 3 pull weiyh:siunitx 2024-03-10 20:49 不确定度的写法换成 siunitx 自己的
+`\SI{9.80(3)}{m/s^2}` 会自动排成 9.80 ± 0.03，不会再有人把 ± 打成 +-。
+@ siying 2024-03-10 22:28
+这个好。例子里也一起改了，合了。
+! merge siying 2024-03-10 22:30 Merge pull request #3 from weiyh/siunitx
+# 4 issue jiayifan 2026-09-19 21:36 README 说上传扫描件叫 raw.jpg，png 不行吗
+手机扫出来是 png，放进去没有反应，附录是空的。
+@ siying 2026-09-19 22:58
+只认 raw.jpg。改个后缀不行，要真的转成 jpg，或者把 `report.tex` 最后那行两处 `raw.jpg` 都换成 `raw.png`。
+
+=== zhangke7/kebiao-ics
+# 1 issue taozijin 2024-09-10 08:06 昨天的课今天响
+`UID` 正常，日期差一天。
+@ zhangke7 2024-09-10 08:30
+你把星期写成了 0 开头。周一是 1。
+@ taozijin 2024-09-10 08:32
+程序员的职业病
+! close taozijin 2024-09-10 08:32
+# 2 pull lantian:alarm 2025-02-25 21:22 上课前提醒
+加了 `VALARM`，默认提前 20 分钟。iPhone 上试过会响，安卓要看用的哪个日历。
+@ zhangke7 2025-02-26 08:02
+早八 7:30 响，合理。
+! merge zhangke7 2025-02-26 08:03 Merge pull request #2 from lantian/alarm
+# 3 issue bailu 2025-10-01 08:12 国庆第一天早上七点半响了
+我在火车上。整个车厢都听见了。
+@ zhangke7 2025-10-01 10:40
+啊，放假没有去掉。每年放假的日子都不一样，得手工写。我想想。
+@ jiayifan 2026-09-20 22:16
+今年中秋是 9 月 25 到 27，国庆 10 月 1 到 7，再不改就又要响了……
+@ zhangke7 2026-09-20 23:48
+最近在赶项目。谁来帮我加一个 `SKIP`，把这几天写进去，循环里遇到就 `continue`，五六行的事。
+
+=== qiumu/dianfei
+# 1 pull lantian:once 2025-01-05 13:34 一天只催一次
+中午催过了晚上就别催了，我们宿舍的人已经把这个邮箱拉黑了。
+@ qiumu 2025-01-05 14:08
+哈哈哈哈好
+! merge qiumu 2025-01-05 14:10 Merge pull request #1 from lantian/once
+# 2 issue mengfan 2025-03-16 23:20 从昨天开始抓不到了
+`页面上没有电量，可能在维护`，维护了一天？
+@ qiumu 2025-03-17 20:46
+数字校园改版了，要登录才能看。登录就得把统一认证的密码写进脚本，我不想写这种东西，你也别用这种东西。
+
+README 里写了失效。
+! close qiumu 2025-03-17 20:46
+
+=== nwst-tex/nwst-thesis
+# 1 issue stone 2019-04-20 15:32 页码从摘要开始还是从正文开始
+通知里没说。
+@ tany 2019-04-20 18:10
+打电话问了教务，摘要和目录用罗马数字，正文从 1 开始。`\frontmatter` 和 `\mainmatter` 已经是这样了。
+! close tany 2019-04-20 18:11
+# 2 issue xiaoman 2019-05-18 23:50 参考文献格式被打回来了
+“作者之间用逗号，超过三人写等”
+@ tany 2019-05-19 03:28
+换成 gbt7714 了。睡吧。
+! close xiaoman 2019-05-19 09:15
+# 3 issue mwh 2023-04-15 21:03 学院名字太长，封面折行了
+@ yuanqi19 2023-04-16 10:20
+在 `\college{}` 里手工断一下，或者把字号调小半号，老师不会拿尺子量。
+! close mwh 2023-04-16 10:55
+# 4 issue zhushan 2023-05-21 01:16 查重报告说我的声明页重复率 100%
+@ yuanqi19 2023-05-21 09:30
+大家的声明页都是 100%。那一页不算。
+! close zhushan 2023-05-21 09:31
+# 5 issue taozijin 2025-03-08 20:12 可以用 Typst 吗
+@ shenzhao 2025-03-08 21:04
+教务只要 PDF，理论上可以。但是你导师要在上面改字，先问问他会不会用。
+@ taozijin 2025-03-09 11:30
+他要 Word 版
+! close taozijin 2025-03-09 11:30
+# 6 issue fengyl 2025-05-18 17:02 编译机上没有宋体
+在实验室服务器上 `xelatex` 报 `The font "SimSun" cannot be found`。
+@ guchen 2025-05-20 13:20
+我也遇到了，改了一版，马上提。
+! close shenzhao 2025-05-20 19:56
+# 7 pull guchen:font 2025-05-20 13:40 Linux 上没有宋体黑体
+没有中易字体就退回 fandol，能编译出来，字形略有不同。交上去的那份还是在 Windows 上编，注释里写了。
+@ shenzhao 2025-05-20 19:55
+在三台机器上试过，可以。
+! merge shenzhao 2025-05-20 19:55 Merge pull request #7 from guchen/font
+# 8 issue nieyu 2026-05-30 02:44 明年谁来接
+我交了，提前说一声，维护到六月底。接手的人把 README 里的名字、`main.tex` 的日期改掉就行，格式三年没大变了。
+
+有意向的在下面留个言。
+
+=== luoqi/oi-notes
+# 1 issue huazimo 2026-09-02 21:18 错过的地方那篇救了我
+freopen 那条，看完去翻了一下自己省选的代码。
+
+一模一样。
+@ luoqi 2026-09-02 23:40
+抱一下
+! close huazimo 2026-09-03 08:00
+# 2 issue zhujh 2026-09-19 15:58 dp.md 里 01 背包为什么要倒着
+看了三遍没看懂“上一件物品之前”。
+@ luoqi 2026-09-19 17:12
+拿纸写三列，n = 2，一件重 1 价 1，体积到 3。正着走一遍，倒着走一遍，看 f[2]。
+@ zhujh 2026-09-19 17:35
+正着走 f[2] 变成 2 了，同一件拿了两次。懂了！
+! close zhujh 2026-09-19 17:35
+
+=== xuanyi/2048-tty
+# 1 issue tankx 2026-09-11 23:02 2 2 4 往左推变成 8 了
+手机上的那个是 4 4。
+@ xuanyi 2026-09-12 01:20
+哦！合完的数又被合了一次。我自己玩的时候还觉得运气真好。
+@ tankx 2026-09-12 20:33
+改了一下，提上来了
+! close xuanyi 2026-09-13 00:48
+# 2 pull tankx:merge-twice 2026-09-12 20:32 2 2 4 往左推应该是 4 4，不是 8
+加了一个 `merged` 记住刚合过。第一次给别人提请求，不对的地方请告诉我。
+@ xuanyi 2026-09-13 00:46
+对的。注释写得比我的代码清楚。
+! merge xuanyi 2026-09-13 00:48 Merge pull request #2 from tankx/merge-twice
+# 3 issue zhujh 2026-09-19 23:30 方向键能用吗
+每次都要按回车有点累
+@ xuanyi 2026-09-20 02:05
+要把终端切成原始模式，`termios.h`，我还没学到。会的人来提。
+
+=== jianghe/chi-shenme
+# 1 pull mengfan:mengfan 2025-11-02 18:22 中区加两个
+干炒牛河、小龙虾拌面。都吃过，拌面周一到周四才有。
+! merge jianghe 2025-11-02 19:02 Merge pull request #1 from mengfan/mengfan
+# 2 issue bailu 2025-11-20 12:14 连着三天抽到皮蛋瘦肉粥
+不公平
+@ jianghe 2025-11-20 12:20
+按数学系的说法，这叫每天独立。
+@ bailu 2025-11-20 12:21
+按我的说法，这叫饿
+! close bailu 2025-11-20 12:21
+# 3 pull lantian:luosifen 2026-03-08 18:31 西区 螺蛳粉
+~ canteen.txt
+ 西区 煲仔饭 16
++西区 螺蛳粉 14
+@ jianghe 2026-03-08 18:40
+你吃过吗
+@ lantian 2026-03-08 18:41
+路过
+@ jianghe 2026-03-08 18:41
+规则：吃过才能加。
+! close jianghe 2026-03-08 18:42
+# 4 pull dingyt:pasta 2026-09-13 13:17 西区加意面
+番茄肉酱的，十三块。奶油蘑菇的没吃过，没写。
+@ jianghe 2026-09-13 17:44
+明天去验证
+! merge jianghe 2026-09-13 17:44 Merge pull request #4 from dingyt/pasta
+# 5 issue jiayifan 2026-09-18 12:55 抽到“麻辣香锅 按斤”，一个人怎么按斤
+@ chean 2026-09-18 13:10
+找三个人。这就是它的社交功能
+
+=== weiyh/phylab-fit
+# 1 issue mengfan 2024-04-14 16:28 Origin 算出来的不确定度和这个差一点
+斜率一样，误差 Origin 是 0.0098，这里是 0.010
+@ weiyh 2024-04-14 17:05
+这里修约过了。报告里要写的就是修约以后的，直接抄。
+! close mengfan 2024-04-14 17:10
+# 2 issue tankx 2026-09-20 19:44 Windows 上报 UnicodeDecodeError
+自带的 data.txt 就跑不了：
+
+```
+UnicodeDecodeError: 'gbk' codec can't decode byte 0x81 in position 22
+```
+
+我删掉第一行注释就好了。
+@ weiyh 2026-09-20 21:12
+Windows 上 `open()` 默认按 gbk 读，注释里有中文。读文件的地方要写明 `encoding="utf-8"`。
+
+我这两天在外面开会，欢迎直接改，`read` 函数里那一行。
+
+=== huazimo/ics-notes
+# 1 issue zhujh 2026-09-17 21:06 作业第三题放不放
+@ huazimo 2026-09-17 21:15
+不放。README 最后一行。
+@ zhujh 2026-09-17 21:15
+看到了，我就是试一下
+! close huazimo 2026-09-17 21:16
+# 2 pull chean:lc3 2026-09-20 15:44 LC-3 指令表
+预习到第五章，抄了一遍顺便记住了。编码对着附录 A 核过。
+@ huazimo 2026-09-20 21:25
+太整齐了，合！
+! merge huazimo 2026-09-20 21:26 Merge pull request #2 from chean/lc3
+# 3 issue tankx 2026-09-20 22:20 指令表里少两条
+有 `ST`，没有 `STR` 和 `STI`。有 `LDR` 和 `LDI`，存的那边应该也有一对。
+@ chean 2026-09-20 22:41
+抄漏了！`STR` 的操作码是 0111，`STI` 是 1011。在宿舍断电前没来得及改，谁先看到谁加吧
+
+=== fengyl/typst-homework
+# 1 issue taozijin 2025-10-12 20:55 题号从 0 开始
+很合理，但是助教不这么觉得。
+@ fengyl 2025-10-12 21:22
+改了
+! close fengyl 2025-10-12 21:22
+# 2 issue yuwb 2026-09-18 23:15 数分助教收打印的吗
+@ dingyt 2026-09-18 23:26
+江悦学姐说收，但是图要自己画，不要截图。
+! close yuwb 2026-09-18 23:30
+
+=== momo_/dotfiles
+# 1 issue chuj 2021-01-15 21:16 rm -i 那次是怎么回事
+“原因不说了”，说说
+@ momo_ 2021-01-15 21:40
+……不说了
+! close momo_ 2021-01-15 21:40
+# 2 issue zhangke7 2025-02-08 14:33 install.sh 在已经是链接的时候会套娃
+跑第二遍，`~/.vimrc.old` 指向 `~/dotfiles/vimrc`，第三遍就把上一份备份盖掉了。
+@ momo_ 2025-02-08 20:05
+真的！毕业三年了还有人在用，有点感动～
+
+判断一下 `[ -L ~/.$f ]` 就跳过。我现在用公司电脑不方便推，你提一个我来合！

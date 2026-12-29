@@ -1,4 +1,5 @@
 .b4 { min-height: 100%; background: #0a0c0c; color: #b9c2bd; font: 14px/1.6 Consolas, 'Courier New', NSimSun, SimSun, monospace; }
+.b4-page > button { border: 0; background: none; padding: 0; color: inherit; font: inherit; text-decoration: underline; text-underline-offset: 3px; }
 .b4-page { margin: 0; padding: 18px 22px 40px; white-space: pre-wrap; }
 .b4 h1 { font: inherit; margin: 0 0 14px; color: #e6ebe8; }
 .b4 button { border: 0; background: none; padding: 1px 0; font: inherit; color: #7f9fc4; }

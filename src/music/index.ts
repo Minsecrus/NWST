@@ -29,6 +29,16 @@ export function toggleSound() {
   listeners.forEach((f) => f())
 }
 
+const VOL = 'nwst-volume'
+let volume = typeof localStorage === 'undefined' ? 1 : Number(localStorage.getItem(VOL) ?? 1)
+/** 0–1，和开关一样不进存档 */
+export const useVolume = () => useSyncExternalStore((f) => (listeners.add(f), () => void listeners.delete(f)), () => volume)
+export function setVolume(v: number) {
+  volume = v
+  localStorage.setItem(VOL, String(v))
+  listeners.forEach((f) => f())
+}
+
 const AHEAD = 2.5
 
 /** 跟着存档换曲子，返回停止函数 */
@@ -40,6 +50,8 @@ export function startMusic() {
   let want: Track | null | undefined
 
   const change = () => {
+    // 听感上接近匀速
+    bus.out.gain.setTargetAtTime(volume ** 2, ctx.currentTime, 0.05)
     const now = on ? pick(game()) : null
     if (now === want) return
     const t = ctx.currentTime

@@ -2,26 +2,29 @@ import { HEI, SONG, canvas, rng } from './paint'
 import { fuzz, trace, type Look } from './cpu'
 import { Photo } from './photo'
 import { Geo, type Shoot } from './trace'
+import { GAP, SHELF } from '@/sites/lib/shelf'
 
-interface Book { no: string; year: string; title: string; by: string; t: number; h: number; bg: string; ink: string; kind: 'cloth' | 'paper'; band?: string; lean?: number; z?: number; age?: number }
+interface Binding { t: number; h: number; bg: string; ink: string; kind: 'cloth' | 'paper'; band?: string; lean?: number; z?: number; age?: number }
 
-// 索书标签按架位从左到右。A76 之后就是 B12。
-const BOOKS: Book[] = [
-  { no: 'A12', year: '1986', title: '工程控制基础', by: '艾文涛', t: 2.6, h: 20.3, bg: '#a9a493', ink: '#26211a', kind: 'paper', age: 0.8 },
-  { no: 'A24', year: '1980', title: '伺服机构原理', by: '安世昌', t: 2.9, h: 20.6, bg: '#3b4a58', ink: '#cfc6a6', kind: 'cloth', age: 0.8, z: 0.2 },
-  { no: 'A31', year: '1981', title: '自动调节系统的品质分析', by: '敖志安', t: 2.2, h: 20.2, bg: '#838d86', ink: '#1d2421', kind: 'paper', age: 0.7 },
-  { no: 'A52', year: '1979', title: '反馈系统导引', by: '安维良', t: 3.1, h: 20.9, bg: '#4d2523', ink: '#c9a662', kind: 'cloth', age: 0.5 },
-  { no: 'A52', year: '1996', title: '线性系统理论', by: '安秉哲', t: 2.5, h: 20.3, bg: '#d9d5c8', ink: '#22364e', kind: 'paper', band: '#3a4f6b', z: 0.3 },
-  { no: 'A76', year: '1988', title: '控制系统的稳定性', by: '艾国桢', t: 2.7, h: 20.7, bg: '#c4b48f', ink: '#2b2118', kind: 'paper', age: 1, z: 0.12 },
-  { no: 'B12', year: '1983', title: '生物系统中的控制与通信', by: '白云亭', t: 3.3, h: 21, bg: '#2b4039', ink: '#c8b478', kind: 'cloth', lean: -1.6, z: 0.25, age: 0.4 },
-  { no: 'B12', year: '2004', title: '现代控制理论基础', by: '包力行', t: 2.1, h: 23.4, bg: '#e6e4de', ink: '#8f1f1c', kind: 'paper', band: '#8f3a33', lean: -1.3 },
-  { no: 'B47', year: '1991', title: '大系统的递阶控制', by: '卞若川', t: 2.6, h: 20.4, bg: '#4a6072', ink: '#eceae2', kind: 'paper', lean: -1.1, z: 0.35, age: 0.5 },
-  { no: 'C31', year: '1975', title: '最优过程的数学理论', by: '柴敬之', t: 2.4, h: 18.8, bg: '#b9a47a', ink: '#30241a', kind: 'paper', lean: -0.9, age: 1 },
-  { no: 'C31', year: '1998', title: '随机控制', by: '陈望远', t: 3, h: 20.8, bg: '#2a3040', ink: '#cdc6a4', kind: 'cloth', lean: -0.8, z: 0.2, age: 0.4 },
-  { no: 'D25', year: '1987', title: '系统辨识', by: '丁一鸣', t: 2.3, h: 20.2, bg: '#c9c2ae', ink: '#3a2c22', kind: 'paper', lean: -0.6, age: 0.8 },
-  { no: 'D42', year: '1993', title: '模糊控制', by: '邓秋实', t: 2.8, h: 20.5, bg: '#7a4a35', ink: '#ece3cc', kind: 'paper', lean: -0.5, age: 0.5 },
-  { no: 'F36', year: '1978', title: '自动控制原理习题集', by: '方克俭', t: 2.4, h: 20.1, bg: '#9aa08c', ink: '#22261e', kind: 'paper', lean: -0.4, age: 0.9 },
+/** 书名、作者、索书号来自馆藏目录，这里只写每本的厚薄和装帧，次序与 SHELF 一致 */
+const BIND: Binding[] = [
+  { t: 2.6, h: 20.3, bg: '#a9a493', ink: '#26211a', kind: 'paper', age: 0.8 },
+  { t: 2.9, h: 20.6, bg: '#3b4a58', ink: '#cfc6a6', kind: 'cloth', age: 0.8, z: 0.2 },
+  { t: 2.2, h: 20.2, bg: '#838d86', ink: '#1d2421', kind: 'paper', age: 0.7 },
+  { t: 3.1, h: 20.9, bg: '#4d2523', ink: '#c9a662', kind: 'cloth', age: 0.5 },
+  { t: 2.5, h: 20.3, bg: '#d9d5c8', ink: '#22364e', kind: 'paper', band: '#3a4f6b', z: 0.3 },
+  { t: 2.7, h: 20.7, bg: '#c4b48f', ink: '#2b2118', kind: 'paper', age: 1, z: 0.12 },
+  { t: 3.3, h: 21, bg: '#2b4039', ink: '#c8b478', kind: 'cloth', lean: -1.6, z: 0.25, age: 0.4 },
+  { t: 2.1, h: 23.4, bg: '#e6e4de', ink: '#8f1f1c', kind: 'paper', band: '#8f3a33', lean: -1.3 },
+  { t: 2.6, h: 20.4, bg: '#4a6072', ink: '#eceae2', kind: 'paper', lean: -1.1, z: 0.35, age: 0.5 },
+  { t: 2.4, h: 18.8, bg: '#b9a47a', ink: '#30241a', kind: 'paper', lean: -0.9, age: 1 },
+  { t: 3, h: 20.8, bg: '#2a3040', ink: '#cdc6a4', kind: 'cloth', lean: -0.8, z: 0.2, age: 0.4 },
+  { t: 2.3, h: 20.2, bg: '#c9c2ae', ink: '#3a2c22', kind: 'paper', lean: -0.6, age: 0.8 },
+  { t: 2.8, h: 20.5, bg: '#7a4a35', ink: '#ece3cc', kind: 'paper', lean: -0.5, age: 0.5 },
+  { t: 2.4, h: 20.1, bg: '#9aa08c', ink: '#22261e', kind: 'paper', lean: -0.4, age: 0.9 },
 ]
+const BOOKS = SHELF.map((b, i) => ({ ...b, ...BIND[i] }))
+type Book = (typeof BOOKS)[number]
 const COL = 200
 const TALL = 1500
 const PX = TALL / 24 // 每厘米
@@ -92,7 +95,7 @@ function spines() {
     x.fillText('O231', 0, -34)
     x.fillText(b.no, 0, 3)
     x.font = `700 33px "Courier New", Consolas, monospace`
-    x.fillText(b.year, 0, 39)
+    x.fillText(String(b.year), 0, 39)
     x.restore()
     x.restore()
     x.restore()
@@ -137,7 +140,8 @@ void mat(int m,int id,vec3 p,vec3 l,vec3 h,vec3 rd,inout vec3 n,inout M o){
 
 function make(): Shoot {
   const g = new Geo()
-  const seam = 6 // B12 从 x=0 起
+  // 缺的那本该在的地方留一道缝，缝右边第一本从 x=0 起
+  const seam = BOOKS.findIndex((b) => b.no > GAP)
   let x = 0
   for (let i = seam - 1; i >= 0; i--) {
     const b = BOOKS[i]

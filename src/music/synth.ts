@@ -136,8 +136,9 @@ export function mixer(ctx: BaseAudioContext) {
   const wet = new ConvolverNode(ctx, { buffer: hall(ctx.sampleRate) })
   dry.connect(limit)
   wet.connect(new GainNode(ctx, { gain: 0.65 })).connect(limit)
-  limit.connect(ctx.destination)
-  return { dry, wet }
+  const out = new GainNode(ctx)
+  limit.connect(out).connect(ctx.destination)
+  return { dry, wet, out }
 }
 
 /** 一首曲子的一次播放 */

@@ -66,7 +66,13 @@ const program: Program = async (io) => {
 
 async function dispose(io: Io) {
   // 留一份存档，通关后可以回到这里看另一个结局
-  setTimeout(() => localStorage.setItem('nwst-before', localStorage.getItem('nwst-save') ?? ''), 300)
+  setTimeout(() => {
+    try {
+      localStorage.setItem('nwst-before', localStorage.getItem('nwst-save') ?? '')
+    } catch {
+      // 空间不够就不留这一份，不影响走到结局
+    }
+  }, 300)
   const letter = !!game().clues.letter
   io.print('\n  HALT      停止置课，主机休眠，本机档案随之离线')
   io.print('  PASS      结课归档，只留只读档案与三人署名')

@@ -26,3 +26,61 @@
 .jw-filter { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; }
 .l .jw-log { word-break: normal; overflow-wrap: anywhere; }
 
+/* 段落接在表格后面 */
+.l p.jw-act { display: block; margin-top: 12px; }
+.l p.jw-act.jw-sure { display: flex; }
+/* 选课、工单、申请、教室等后来加的页面 */
+.jw .l-nav > div { flex-wrap: wrap; }
+.jw .l-nav > div > a { padding: 8px 15px; }
+.jw .l-tools { padding: 4px 12px; }
+.jw-sub { display: flex; flex-wrap: wrap; gap: 4px 22px; margin: -6px 0 16px; }
+.jw-sub a[aria-current], .jw-tabs a[aria-current], .jw-pager a[aria-current] { color: #222; font-weight: 700; }
+.jw-tabs { display: flex; flex-wrap: wrap; gap: 6px 20px; margin: 0 0 10px; }
+.l .jw-tabs button[aria-pressed='true'] { background: #cfdded; font-weight: 700; }
+.jw-bar { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-top: 12px; }
+.jw-bar > span { flex: 1; }
+.jw-grid thead div { font-size: 13px; }
+.jw .l-body { container-type: inline-size; }
+@container (max-width: 760px) {
+  .jw-grid td div { font-size: 13px; letter-spacing: -0.2px; }
+  .l .jw-grid th, .l .jw-grid td { padding: 5px 2px; }
+  .l .jw-grid thead th.no { width: 24px; }
+  .l .jw-grid thead th.time { width: 46px; }
+}
+.l .jw-grid td.on { background: #e8f1fb; }
+.jw-filter { flex-wrap: wrap; }
+.jw-filter label, .jw-form fieldset label { display: inline-flex; gap: 5px; align-items: center; }
+.jw-pager { display: flex; gap: 12px; margin-top: 12px; }
+.jw-sure { display: inline-flex; flex-wrap: wrap; gap: 6px; align-items: baseline; }
+.l .jw-pick td:nth-child(2) { white-space: nowrap; }
+.jw-pick td div { font-family: Tahoma, sans-serif; }
+.jw-form > table { width: 100%; }
+.l .jw-form th { width: 92px; }
+.l .jw-form thead th { width: auto; }
+.l .jw-form textarea { width: 100%; font: 14px/1.7 var(--admin); resize: vertical; margin: 0; }
+.jw-form > textarea { margin-top: 10px !important; }
+.jw-form > button { margin-top: 10px; }
+.jw-form fieldset { border: 0; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.jw-form legend { padding: 0; }
+.jw-text { white-space: pre-wrap; }
+.l .jw-steps td:nth-child(-n + 2) { white-space: nowrap; }
+.l .jw-rooms th { width: 60px; }
+.jw-rooms td { line-height: 2; }
+.jw-rooms a { display: inline-block; margin-right: 16px; }
+.l h1.jw-gap { margin-top: 30px; }
+.l .jw-rule p { max-width: 760px; }
+.jw-rule p.at { background: #fff6d8; box-shadow: 0 0 0 4px #fff6d8; }
+.jw-rule table { margin: 0 0 12px; }
+.jw-cal { width: 100%; }
+.l .jw-cal td { width: 12.5%; }
+.l .jw-cal td.off { color: #a33; }
+.l .jw-cal tr.now > td { background: #e8f1fb; }
+
+@media print {
+  html, body, #root { height: auto; overflow: visible; background: #fff; }
+  body:has(.jw-print) * { visibility: hidden; }
+  .page:not([hidden]) .jw-print, .page:not([hidden]) .jw-print * { visibility: visible; }
+  .page:not([hidden]) .jw-print { position: fixed; inset: 0; }
+  .l .jw-print a { color: #000; }
+  .l .jw-print th { background: none; }
+}

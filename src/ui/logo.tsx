@@ -125,6 +125,20 @@ const LOGOS: Record<string, ReactNode> = {
       </g>
     </>
   ),
+  // 信封
+  'mail.nwst.edu.cn': (
+    <>
+      <rect x="1.5" y="5" width="29" height="22" rx="3.5" fill="#1c7f87" />
+      <path d="M3.5 8.5 16 18 28.5 8.5" fill="none" stroke="#fff" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+    </>
+  ),
+  // 放大镜
+  'so.nwst.edu.cn': (
+    <g fill="none" stroke="#2f6a4f" strokeLinecap="round">
+      <circle cx="13.5" cy="13.5" r="9.5" strokeWidth="4" />
+      <path d="M21 21l8 8" strokeWidth="5" />
+    </g>
+  ),
   // 下课铃
   '课后': (
     <>

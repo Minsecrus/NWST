@@ -1,4 +1,5 @@
-import { defineConfig, type Plugin } from 'vite'
+import { defineConfig } from 'vitest/config'
+import type { Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import { fileURLToPath } from 'node:url'
 
@@ -18,6 +19,13 @@ export default defineConfig({
   base: './',
   plugins: [react(), clueHeaders],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  build: { sourcemap: true, target: 'es2022' },
-  server: { port: 5178, strictPort: true, watch: { ignored: ['**/src-tauri/**'] } },
+  build: {
+    sourcemap: true,
+    target: 'es2022',
+    // 各站的 world.ts 开局就要，合成一个文件，少十几次请求
+    rolldownOptions: { output: { codeSplitting: { groups: [{ name: 'world', test: /[\\/]sites[\\/][^\\/]+[\\/]world\.ts$/ }] } } },
+  },
+  server: { port: 5178, strictPort: true, watch: { ignored: ['**/src-tauri/**'] }, hmr: { overlay: false } },
+  // 各站的那一面是异步加载的，测试开始前先等它们到齐
+  test: { setupFiles: ['src/world/setup.ts'], testTimeout: 30000 },
 })

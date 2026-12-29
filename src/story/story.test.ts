@@ -1,67 +1,12 @@
-import { beforeEach, expect, test } from 'vitest'
+import { expect, test } from 'vitest'
 import { BOARD_LINE, LAB, PLAYER } from '@/kernel/facts'
-import type { Io } from '@/kernel/term'
-import { speed, startRunner } from '@/kernel/runner'
 import { game } from '@/kernel/store'
-import type { ChatId, Shot } from '@/kernel/types'
+import { type Io } from '@/kernel/term'
 import { emit } from './events'
 import { hint } from './hints'
 import { clipFiles, consoleShell } from './lab/host'
-import { begin, leaveLab, sendShot, sendText, startStory } from './story'
-
-speed.factor = 0
-const settle = async (ms = 30) => {
-  for (let i = 0; i < 400; i++) {
-    await new Promise((r) => setTimeout(r, 2))
-    if (!game().queue.length) {
-      await new Promise((r) => setTimeout(r, ms))
-      if (!game().queue.length) return
-    }
-  }
-  throw new Error('队列没有走完')
-}
-const shot = (tag: string): Shot => ({ id: tag, title: tag, url: 'x', at: 0, lines: [], tag })
-const see = (...c: string[]) => c.forEach((x) => game().clue(x))
-const last = (c: ChatId) => game().chats[c].at(-1)?.text
-const all = (c: ChatId) => game().chats[c].map((m) => m.text ?? '').join('\n')
-
-let stop: (() => void)[] = []
-beforeEach(() => {
-  stop.forEach((f) => f())
-  game().reset()
-  begin()
-  stop = [startStory(), startRunner()]
-})
-
-/** 像页面那样发帖：先写进帖子列表，再通知剧情 */
-const reply = async (text: string) => {
-  const g = game()
-  g.flag('learn.posts', [...((g.flags['learn.posts'] as object[]) ?? []), { who: PLAYER.name, text, at: g.clock }])
-  emit('learn:reply', text)
-  await settle()
-}
-const board = () => (game().flags['learn.posts'] as { who: string; text: string }[]).at(-1)!
-
-const act1 = async () => {
-  await settle()
-  emit('teahouse:join')
-  await settle()
-  await reply('加群 884102')
-  expect(game().flags.nian).toBe(true)
-  see('receipt', 'course2014')
-  sendShot('group', shot('course2014'))
-  await settle()
-  expect(game().flags.shared).toBe(true)
-}
-const lab0 = async () => {
-  expect(game().flags.lab0).toBe(true)
-  see('lab0')
-  sendText('group', '末四位 7C8E')
-  await settle()
-  sendShot('group', shot('lab0'))
-  await settle()
-  expect(game().flags.sheets).toBe(true)
-}
+import { leaveLab, sendShot, sendText, startStory } from './story'
+import { act1, all, board, from, lab0, last, reply, see, settle, shot, stop } from './testkit'
 
 test('从头走到两个结局，任何一步都不断', { timeout: 30000 }, async () => {
   await act1()

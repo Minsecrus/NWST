@@ -39,7 +39,7 @@
 - **`Application`（真 Cookie 与分组标记）**：
   - 阶段二《实验 0》下发后向真实 `document.cookie` 分两次写入 `nwst_uid=PB26110204` 与 `d04_lab_slot=A`（浏览器每次赋值只接受一个键值对）——细心的玩家点开 `Application -> Cookies` 即可印证自己处于 `Slot A` 观测槽位。
 - **`Network`（真网络抓包与自定义 HTTP 响应头）**：
-  - 点击退课或加载《实验 0》配置单时发送真实同源请求，在 `Network` 面板 `Response Headers` 中可抓到 `X-Legacy-Course: 011400` 与 `X-D04-Observation-Slot: Group-A`；响应体 JSON 内含同值字段，不支持自定义响应头的托管环境下线索也不会丢失（见 [09-technical-architecture.md](./09-technical-architecture.md) 第二节）。
+  - 点击退课或加载《实验 0》配置单时发送真实同源请求，在 `Network` 面板 `Response Headers` 中可抓到 `X-Legacy-Course: 011400` 与 `X-D04-Observation-Slot: Group-A`；响应体 JSON 内含同值字段，不支持自定义响应头的托管环境下线索也不会丢失（见 [09-technical-architecture.md](./09-technical-architecture.md) 第六节）。
 - **`Sources`（可读 SourceMap 与中性工程命名）**：
   - 生产构建开启 `sourcemap: true` 并采用真实中性工程模块命名（如 `src/legacy/d04_sync_adapter.ts`、`src/legacy/lab0_noise_injector.ts`、`src/legacy/guide_corpus_bridge.ts`），无任何直白剧透注释；阶段三封存档案与终局私钥均受阶段凭据与密钥派生保护，鼓励极客按 `F12` 审计机制而不破坏推理乐趣。
 

@@ -1,8 +1,8 @@
 import { create } from 'zustand'
 import { createJSONStorage, persist } from 'zustand/middleware'
 import { T } from './clock'
-import type { ChatId, Msg, PageShot, QueueItem, Shot, Tab } from './types'
-import { prettyUrl, resolveUrl } from './url'
+import type { ChatId, Draft, Msg, PageShot, QueueItem, RawAct, Shot, Tab } from './types'
+import { INNER, prettyUrl, resolveUrl } from './url'
 
 /** 开发用：?only=域名/路径 单独预览一个站点，不读写存档 */
 export const only = typeof location !== 'undefined' && import.meta.env.DEV ? new URLSearchParams(location.search).get('only') : null
@@ -17,12 +17,22 @@ export const uid = () => Date.now().toString(36) + (seq++).toString(36)
 export const HOME = 'jw.nwst.edu.cn/timetable'
 const newTab = (url: string): Tab => ({ id: uid(), hist: [prettyUrl(url)], pos: 0, title: '', rev: 0 })
 
+export interface Visit {
+  url: string
+  title: string
+  at: number
+}
+
 export interface Save {
   started: boolean
   clock: number
   /** 当前阶段时钟能走到的上限 */
   cap: number
   net: 'wlan' | 'lab'
+  /** 玩家在各站做过的每件事，只增不改。各站从它推出自己该显示什么 */
+  acts: RawAct[]
+  /** 去过的页面，新的在前。地址栏补全和历史记录用 */
+  visits: Visit[]
   clues: Record<string, boolean>
   flags: Record<string, unknown>
   tabs: Tab[]
@@ -52,7 +62,7 @@ export interface Actions {
   clue(id: string): void
   flag(k: string, v: unknown): void
   takeShot(): Shot | null
-  push(chat: ChatId, msg: Omit<Msg, 'id' | 'at'>): Msg
+  push(chat: ChatId, msg: Draft): Msg
   enqueue(items: QueueItem[]): void
   openChat(chat: ChatId | null): void
   set(patch: Partial<Save>): void
@@ -67,6 +77,8 @@ export const initial = (): Save => {
     clock: T(1, '09:40'),
     cap: T(1, '17:50'),
     net: 'wlan',
+    acts: [],
+    visits: [],
     clues: {},
     flags: {},
     tabs: [t],
@@ -89,7 +101,48 @@ export const pageShots = new Map<string, PageShot>()
 export const curUrl = (t: Tab) => t.hist[t.pos]
 
 /** 这些标记只记闲聊和求助，不算剧情进展，不能把卡关计时清零 */
-const CHATTER = /^(ask:|idle|mute:|q\.|grp\.|learn\.|tea\.|llm\.)/
+const CHATTER = /^(ask:|idle|mute:|q\.|grp\.|learn\.|tea\.|llm\.|dm:|said:|lab\.told|lab\.nudge)/
+
+const KEY = 'nwst-save'
+/** 9 月 27 日，周日 23:59 */
+const AFTER = T(7, '23:59')
+let replaced = false
+let full = false
+const fullListeners = new Set<() => void>()
+const tell = (v: boolean) => {
+  if (full === v) return
+  full = v
+  fullListeners.forEach((f) => f())
+}
+/** 存档空间是不是满了 */
+export const fullStore = { subscribe: (f: () => void) => (fullListeners.add(f), () => void fullListeners.delete(f)), get: () => full }
+/** 换上另一份存档之后就不再写盘，不然刷新前正在走的剧情会把刚换上的盖掉 */
+const disk = {
+  getItem: (k: string) => localStorage.getItem(k),
+  setItem: (k: string, v: string) => {
+    if (replaced) return
+    try {
+      localStorage.setItem(k, v)
+      tell(false)
+    } catch {
+      // 浏览器给的空间写满了（大约五百万字）。游戏照常，只是这之后的进度存不下
+      tell(true)
+    }
+  },
+  removeItem: (k: string) => localStorage.removeItem(k),
+}
+/** 换成这份存档并重新打开。不是本游戏的存档返回 false */
+export function replaceSave(text: string): boolean {
+  try {
+    if (!JSON.parse(text).state?.tabs) return false
+  } catch {
+    return false
+  }
+  replaced = true
+  localStorage.setItem(KEY, text)
+  location.reload()
+  return true
+}
 
 export const useGame = create<Save & Actions>()(
   persist(
@@ -135,8 +188,22 @@ export const useGame = create<Save & Actions>()(
       },
       activate: (id) => set({ active: id }),
       setTitle: (tabId, title) =>
-        set((s) => (s.tabs.some((t) => t.id === tabId && t.title !== title) ? { tabs: s.tabs.map((t) => (t.id === tabId ? { ...t, title } : t)) } : s)),
-      tick: (min = 1) => set((s) => ({ clock: Math.max(s.clock, Math.min(s.clock + min, s.cap)) })),
+        set((s) => {
+          const tab = s.tabs.find((t) => t.id === tabId)
+          if (!tab) return s
+          const url = curUrl(tab)
+          const [last] = s.visits
+          const visits = !url || INNER.includes(url) || (last?.url === url && last.title === title) ? s.visits : [{ url, title, at: s.clock }, ...s.visits.filter((v) => v.url !== url)].slice(0, 400)
+          return { visits, ...(tab.title !== title ? { tabs: s.tabs.map((t) => (t.id === tabId ? { ...t, title } : t)) } : {}) }
+        }),
+      tick: (min = 1) =>
+        set((s) => {
+          if (!s.flags.done || !s.fired.includes('credits')) return { clock: Math.max(s.clock, Math.min(s.clock + min, s.cap)) }
+          // 演完以后还能接着逛：时间走得快些，夜里跳到第二天早上，到周日晚上为止
+          const next = s.clock + min * 10
+          const late = next % 1440 >= 1410
+          return { clock: Math.max(s.clock, Math.min(late ? (Math.floor(next / 1440) + 1) * 1440 + 480 : next, AFTER)) }
+        }),
       clue: (id) => {
         if (!get().clues[id]) set((s) => ({ clues: { ...s.clues, [id]: true }, progressAt: Date.now() }))
       },
@@ -156,7 +223,7 @@ export const useGame = create<Save & Actions>()(
         return shot
       },
       push(chat, m) {
-        const msg: Msg = { ...m, id: uid(), at: get().clock }
+        const msg: Msg = { ...m, id: uid(), at: m.at ?? get().clock }
         set((s) => {
           const seen = s.chatOpen && s.chat === chat
           return {
@@ -175,12 +242,12 @@ export const useGame = create<Save & Actions>()(
       },
     }),
     {
-      name: 'nwst-save',
+      name: KEY,
       version: 1,
-      storage: createJSONStorage(() => (only !== null || typeof localStorage === 'undefined' ? memory : localStorage)),
+      storage: createJSONStorage(() => (only !== null || typeof localStorage === 'undefined' ? memory : disk)),
       partialize: (s) => {
-        const { started, clock, cap, net, clues, flags, tabs, active, shots, chats, unread, queue, fired, chat, chatOpen, progressAt } = s
-        return { started, clock, cap, net, clues, flags, tabs, active, shots, chats, unread, queue, fired, chat, chatOpen, progressAt }
+        const { started, clock, cap, net, acts, visits, clues, flags, tabs, active, shots, chats, unread, queue, fired, chat, chatOpen, progressAt } = s
+        return { started, clock, cap, net, acts, visits, clues, flags, tabs, active, shots, chats, unread, queue, fired, chat, chatOpen, progressAt }
       },
     },
   ),
