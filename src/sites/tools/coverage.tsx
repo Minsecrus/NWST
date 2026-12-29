@@ -136,6 +136,21 @@ interface View {
   z: number
 }
 const fit = ({ x, y, z }: View): View => ({ z, x: clamp(x, 0, W - W / z), y: clamp(y, 0, H - H / z) })
+const zoomAt = (v: View, f: number, cx = 0.5, cy = 0.5): View => {
+  const z = clamp(v.z * f, 1, MAX)
+  return fit({ z, x: v.x + cx * W * (1 / v.z - 1 / z), y: v.y + cy * H * (1 / v.z - 1 / z) })
+}
+/** 点“+”：画好的圆都看得见时，朝它们放大；已经凑近看某一处了，就不动人家的视野 */
+export function closer(v: View, f: number, aps: { x: number; y: number; r: number | null }[]): View {
+  const next = zoomAt(v, f)
+  if (!aps.length) return next
+  const x0 = Math.min(...aps.map((a) => a.x - (a.r ?? 0)))
+  const x1 = Math.max(...aps.map((a) => a.x + (a.r ?? 0)))
+  const y0 = H - Math.max(...aps.map((a) => a.y + (a.r ?? 0)))
+  const y1 = H - Math.min(...aps.map((a) => a.y - (a.r ?? 0)))
+  if (x0 < v.x || y0 < v.y || x1 > v.x + W / v.z || y1 > v.y + H / v.z) return next
+  return fit({ z: next.z, x: (x0 + x1 - W / next.z) / 2, y: (y0 + y1 - H / next.z) / 2 })
+}
 
 function Plot({ aps }: { aps: { i: number; x: number; y: number; r: number | null }[] }) {
   const box = useRef<SVGSVGElement>(null)
@@ -156,12 +171,7 @@ function Plot({ aps }: { aps: { i: number; x: number; y: number; r: number | nul
     return () => ro.disconnect()
   }, [])
 
-  const zoom = useCallback((f: number, cx = 0.5, cy = 0.5) => {
-    setView((v) => {
-      const z = clamp(v.z * f, 1, MAX)
-      return fit({ z, x: v.x + cx * W * (1 / v.z - 1 / z), y: v.y + cy * H * (1 / v.z - 1 / z) })
-    })
-  }, [])
+  const zoom = useCallback((f: number, cx?: number, cy?: number) => setView((v) => zoomAt(v, f, cx, cy)), [])
 
   // React 的 onWheel 是 passive 的，拦不住页面滚动
   useEffect(() => {
@@ -237,7 +247,7 @@ function Plot({ aps }: { aps: { i: number; x: number; y: number; r: number | nul
         </g>
       </svg>
       <div className="cover-zoom">
-        <button aria-label="放大" onClick={() => zoom(1.6)}>+</button>
+        <button aria-label="放大" onClick={() => setView((v) => closer(v, 1.6, aps))}>+</button>
         <button aria-label="缩小" onClick={() => zoom(1 / 1.6)}>−</button>
       </div>
       {mouse && <output className="cover-at">E {Math.floor(mouse.x)}　N {Math.floor(mouse.y)}</output>}

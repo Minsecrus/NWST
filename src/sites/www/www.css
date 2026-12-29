@@ -1,4 +1,4 @@
-.www { min-height: 100%; container-type: inline-size; }
+.www { min-height: 100%; display: grid; grid-template-columns: minmax(0, 1fr); container-type: inline-size; }
 .www .l-nav > div { flex-wrap: wrap; }
 .www .l-nav a { padding: 8px 15px; }
 .www-find { display: flex; gap: 6px; padding: 4px 0; }

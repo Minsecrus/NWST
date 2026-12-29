@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest'
-import { SURVEY } from '@/kernel/facts'
+import { rssiToMeters, SURVEY } from '@/kernel/facts'
 import { aligns, cells, render, tex } from './table'
 import { binary, exact, float, run, signed, whole } from './bits'
 import { check, toCsv } from './json'
@@ -7,7 +7,7 @@ import { contrast, hex, nudge, parseColor } from './contrast'
 import { convert, guess } from './encode'
 import { count, top } from './stats'
 import { names, shuffle, split } from './group'
-import { num, parsePaste } from './coverage'
+import { closer, num, parsePaste } from './coverage'
 import { parseTime } from './time'
 import { md5 } from './md5'
 import { align, capacity, qr, svg } from './qr'
@@ -42,6 +42,21 @@ test('无线覆盖：单位、全角、负号都认，黑板报整段贴进来�
   expect([num('-62 dBm'), num('２５８'), num('−71'), num('49 m'), num('abc'), num('')]).toEqual([-62, 258, -71, 49, null, null])
   const got = parsePaste(`AP          E     N     RSSI\n${SURVEY.aps.map((a) => `${a.name}   ${a.x}  ${a.y}  ${a.rssi}`).join('\n')}\nP0 = -40 dBm，1 米处\nn = 2.8`)
   expect(got).toEqual({ p0: '-40', n: '2.8', aps: SURVEY.aps.map((a) => [String(a.x), String(a.y), String(a.rssi)]) })
+})
+test('点“+”朝画好的圆放大', () => {
+  const aps = SURVEY.aps.map((p) => ({ x: p.x, y: p.y, r: rssiToMeters(p.rssi) }))
+  const seen = (v: { x: number; y: number; z: number }, x: number, y: number, r = 0) => x - r >= v.x && x + r <= v.x + 400 / v.z && 300 - y - r >= v.y && 300 - y + r <= v.y + 300 / v.z
+  let v = { x: 0, y: 0, z: 1 }
+  for (let i = 0; i < 3; i++) {
+    v = closer(v, 1.6, aps)
+    expect(aps.every((a) => seen(v, a.x, a.y, a.r))).toBe(true)
+  }
+  for (let i = 0; i < 5; i++) v = closer(v, 1.6, aps)
+  expect(v.z).toBe(12)
+  expect(seen(v, SURVEY.entrance.x, SURVEY.entrance.y)).toBe(true)
+  // 没画圆，或者正凑近看别处，就按正中放大
+  expect(closer({ x: 0, y: 0, z: 1 }, 2, [])).toEqual({ x: 100, y: 75, z: 2 })
+  expect(closer({ x: 0, y: 0, z: 4 }, 2, aps)).toEqual({ x: 25, y: 18.75, z: 8 })
 })
 test('MD5', () => {
   const h = (s: string) => md5(new TextEncoder().encode(s))
