@@ -1,0 +1,10 @@
+.nic-list { width: 100%; max-width: 860px; }
+.nic-list li { display: flex; gap: 20px; padding: 6px 2px; border-bottom: 1px dotted #b9c6d6; }
+.nic-list time { margin-left: auto; font-family: Tahoma, sans-serif; color: #555; white-space: nowrap; }
+.nic-article { max-width: 760px; }
+.nic-article time { display: block; font-family: Tahoma, sans-serif; color: #555; margin: -4px 0 12px; }
+.nic-article p { font-size: 14px; line-height: 1.9; text-indent: 2em; margin-bottom: 6px; }
+.nic-aps { display: flex; flex-wrap: wrap; gap: 0 48px; }
+.nic-aps section > h2:first-child { margin-top: 0; }
+.nic-aps td { white-space: nowrap; }
+.nic-diag { display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center; margin-bottom: 10px; }

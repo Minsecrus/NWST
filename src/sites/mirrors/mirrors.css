@@ -1,0 +1,9 @@
+.m table.mirrors { max-width: 620px; font-family: var(--mono); font-size: 14px; }
+.m .mirrors th, .m .mirrors td { padding: 5px 14px 5px 0; border: 0; }
+.m .mirrors td:last-child { color: var(--ink-2); }
+.m a.mirrors-dim { color: #98a39e; }
+.mirrors-dir { font: 14px/1.9 var(--mono); margin-top: 26px; }
+.mirrors-nginx { min-height: 100%; background: #fff; padding: 8px; font-family: 'Times New Roman', serif; color: #000; text-align: center; }
+.mirrors-nginx h1 { font-size: 32px; line-height: 1.2; padding: 13px 0; margin: 0 0 8px; }
+.mirrors-nginx hr { border: 1px inset #999; }
+.mirrors-nginx p { font-size: 16px; margin: 0; }

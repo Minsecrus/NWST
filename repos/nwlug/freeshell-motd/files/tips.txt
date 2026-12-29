@@ -1,0 +1,11 @@
+Ctrl+R 可以搜索以前敲过的命令。
+cd - 回到刚才的目录。
+ls 看不到以点开头的文件，ls -a 可以。
+du -sh * | sort -h 看看是谁占了你的配额。
+history | grep ssh，比问同学快。
+!! 是上一条命令，忘了加 sudo 的时候很有用。不过这里没有人有 sudo。
+less 里按 / 搜索，按 n 找下一个，按 q 离开。
+tmux 里跑的东西，断线了还在。
+make 失败的时候看第一条错误。
+man ascii 里有完整的 ASCII 表。
+sha256sum 相同，内容就相同。不同的话，用 diff 看哪里不同。

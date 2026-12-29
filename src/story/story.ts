@@ -1,0 +1,187 @@
+import { T } from '@/kernel/clock'
+import { BOARD_LINE, GROUP_NO, LAB, LAB_SHEETS, MINGCHE, SHENNIAN } from '@/kernel/facts'
+import { game, uid, useGame, type Save } from '@/kernel/store'
+import type { ChatId, Msg, QueueItem, Shot } from '@/kernel/types'
+import { beats } from './beats'
+import { on } from './events'
+import { hint } from './hints'
+import { idle, replies } from './replies'
+import { flag, say, sys, pause } from './kit'
+
+const old = (at: number, from: string, text: string): Msg => ({ id: uid(), from, at, text })
+const plainShot = (title: string, url: string, lines: string[], at: number): Shot => ({ id: uid(), title, url, lines, at })
+
+/** 开局：课表已经不对劲，辅导员和教秘已经各踢了一脚皮球 */
+export function begin() {
+  const g = game()
+  const m = T(1, '08:52')
+  g.set({
+    started: true,
+    clock: T(1, '09:40'),
+    chatOpen: true,
+    chat: 'office',
+    chats: {
+      ...g.chats,
+      counselor: [
+        old(m, 'me', '方老师好，我课表周四晚上多了一节 CS1000A.00，没有课名也没有老师，退不掉。'),
+        old(m + 6, 'counselor', '是不是选课的时候点错了？'),
+        old(m + 7, 'me', '我没选过，今天早上自己出现的。'),
+        old(m + 15, 'counselor', '我这边看不到这门课。你问问教务的钱老师。'),
+      ],
+      office: [
+        old(m + 18, 'me', '钱老师您好，想请您看一下我课表里的 CS1000A.00，是不是排错了？'),
+        { id: uid(), from: 'me', at: m + 18, shot: plainShot('我的课表', 'jw.nwst.edu.cn/timetable', ['周四 11–12 节', 'CS1000A.00', '2.0 学分', '4102'], m + 18) },
+        old(m + 39, 'office', '系统里没有这个课号。'),
+        old(m + 40, 'office', '教室也不对，学校没有 4 开头的教室。'),
+      ],
+      square: [
+        old(m - 30, '林可欣', '有人军训晒伤现在还在脱皮吗'),
+        old(m - 28, '韦立', '+1 我像条蛇'),
+        old(m - 21, '郭宇航', '今天早八 3B 到底怎么走，我站在 3A 二楼看见了 3C'),
+        old(m - 20, '钟琳', '下到一楼重新上'),
+        old(m - 4, '许清和', '三教第一周都会迷路的，慢慢就好啦'),
+        old(m + 26, '郭宇航', '我出来了，谢谢，课也下了'),
+      ],
+    },
+    queue: [...say('office', 'office', '你先把浏览器缓存清一下再看。')],
+  })
+}
+
+export const groupCount = (s: Save, chat: ChatId) => {
+  if (chat === 'three') return 3
+  if (chat !== 'group') return 0
+  if (s.flags.ending) return 3
+  return s.flags.nian ? 4 : 3
+}
+
+function onSend(chat: ChatId, msg: Msg) {
+  const s = game()
+  s.tick()
+  for (const r of replies) {
+    if (!(Array.isArray(r.chat) ? r.chat.includes(chat) : r.chat === chat)) continue
+    if (r.when && !r.when(s)) continue
+    if (!r.match(msg, s)) continue
+    s.enqueue(r.run(msg, s))
+    return
+  }
+  s.enqueue(idle(chat, msg, s))
+}
+export function sendText(chat: ChatId, text: string) {
+  onSend(chat, game().push(chat, { from: 'me', text }))
+}
+export function sendShot(chat: ChatId, shot: Shot) {
+  onSend(chat, game().push(chat, { from: 'me', shot }))
+}
+
+export function onCacheCleared() {
+  const s = game()
+  const n = ((s.flags.cache as number) ?? 0) + 1
+  s.flag('cache', n)
+  if (n === 1 && s.flags.joined && !s.flags.ending) s.enqueue([pause(1500), ...say('group', 'mingche', '我也清了缓存。它还在，而且感觉加载更快了')])
+}
+
+const sheetShot = (who: { id: string }, sheet: (typeof LAB_SHEETS)[keyof typeof LAB_SHEETS]): Shot => ({
+  id: uid(),
+  title: '实验 0  你的接入配置',
+  url: 'learn.nwst.edu.cn/course/CS1000A.00/lab0',
+  at: game().clock,
+  student: who.id,
+  lines: [`主机\t${sheet.host}`, `端口\t${sheet.port}`, `VLAN\t${sheet.vlan}`, `会话种子\t${sheet.seed}`],
+})
+export const sheetB = () => sheetShot(MINGCHE, LAB_SHEETS.B)
+export const sheetC = () => sheetShot(SHENNIAN, LAB_SHEETS.C)
+
+/** 断网后玩家手里没有黑板报截屏时，由沈念补上 */
+export const boardShot = (): Shot => ({
+  id: uid(),
+  title: '运维黑板报 2014-11-15',
+  url: 'lug.nwst.edu.cn/servers-log/2014-11-15',
+  at: game().clock,
+  lines: [`${BOARD_LINE.at}  ${BOARD_LINE.who}`, BOARD_LINE.text],
+  tag: 'board0110',
+  file: BOARD_LINE.file,
+})
+
+on('teahouse:join', () => {
+  const s = game()
+  if (s.flags.joined) return s.openChat('group')
+  s.flag('joined', true)
+  s.push('group', { from: 'sys', text: `你加入了群聊（群号 ${GROUP_NO}）` })
+  s.openChat('group')
+})
+on('learn:reply', (text) => {
+  const s = game()
+  if (s.flags.nian) return
+  const posts = (extra: string) => [...((game().flags['learn.posts'] as object[]) ?? []), { who: SHENNIAN.name, text: extra, at: game().clock }]
+  const told = /群|\d{6}|校聊|加/.test(String(text)) && s.flags.joined
+  setTimeout(() => {
+    if (told) {
+      game().flag('learn.posts', posts('加了。'))
+      game().flag('nian', true)
+    } else if (!game().flags['learn.asked']) {
+      game().flag('learn.posts', posts(s.flags.joined ? '有群吗？发我群号。' : '你也有？除了我们还有谁？茶馆那边问过了吗。'))
+      game().flag('learn.asked', true)
+    }
+  }, 2600)
+})
+
+/** 停太久时，队友会自己来说一句。现实时间计。 */
+const IDLE = [10, 20, 32].map((m) => m * 60000)
+
+export function startStory() {
+  let busy = false
+  const check = () => {
+    if (busy) return
+    busy = true
+    try {
+      for (let again = true; again; ) {
+        again = false
+        const s = game()
+        for (const b of beats) {
+          if (s.fired.includes(b.id) || (!b.eager && s.queue.length) || !b.when(s)) continue
+          useGame.setState({ fired: [...s.fired, b.id], queue: [...s.queue, ...b.run(s)], progressAt: Date.now() })
+          again = true
+          break
+        }
+      }
+    } finally {
+      busy = false
+    }
+  }
+  check()
+  const un = useGame.subscribe(check)
+  const timer = setInterval(() => {
+    const s = game()
+    if (document.hidden || s.queue.length) return
+    if (s.flags.ending) {
+      // 最后一句不回也行，等一会儿大家照样去吃饭
+      if (!s.flags.replied && !s.flags.timeout && Date.now() - s.progressAt > 60000) s.flag('timeout', true)
+      return
+    }
+    const h = hint(s)
+    // 到了现场不该让人干等：被驳回后一分半没动静，沈念就把话说完，并把那条记录递过来
+    if (s.net === 'lab') {
+      const n = (s.flags['lab.rejects'] as number) ?? 0
+      if (n === 1 && !s.flags['lab.checkout'] && Date.now() - s.progressAt > 90000) s.flag('lab.rejects', 2)
+      return
+    }
+    const nth = (s.flags['idle:' + h.id] as number) ?? 0
+    if (nth < h.lines.length && nth < IDLE.length && Date.now() - s.progressAt > IDLE[nth]) {
+      useGame.setState({ flags: { ...s.flags, ['idle:' + h.id]: nth + 1 } })
+      s.enqueue(say(h.chat, h.from, h.lines[nth]))
+    }
+  }, 15000)
+  return () => {
+    un()
+    clearInterval(timer)
+  }
+}
+
+export const leaveLab = (choice: 'HALT' | 'PASS'): QueueItem[] => [
+  { t: 'net', to: 'wlan' },
+  { t: 'clock', to: T(4, '21:08') },
+  flag('ending', choice),
+  pause(1800),
+  ...say('qinghe', 'qinghe', '出来了吗？'),
+]
+export { sys, LAB }

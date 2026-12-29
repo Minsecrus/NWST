@@ -1,0 +1,9 @@
+.lug-prose { max-width: 700px; }
+.lug-prose pre, .lug-prose code { font-variant-ligatures: none; }
+h1 + .lug-prose, .lug-by + .lug-prose { margin-top: 20px; }
+.lug-prose ul { list-style: disc; padding-left: 1.35em; margin: .7em 0; }
+.lug-prose ol { list-style: decimal; padding-left: 1.6em; margin: .7em 0; }
+.lug-prose li { padding: 2px 0; }
+.m .lug-prose > :first-child { margin-top: 0; }
+.lug-prose > pre + p, .lug-prose > ul + p, .lug-prose > ol + p { margin-top: .85em; }
+.lug-prose p code, .lug-prose li code { background: var(--wash); border-radius: 4px; padding: 1px 5px; }

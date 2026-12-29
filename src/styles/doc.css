@@ -1,0 +1,13 @@
+/* 纸面公文与旧书：仿宋正文，黑体标题，红头与红章 */
+.doc-desk { min-height: 100%; background: #7d8380; padding: 32px 20px 60px; }
+.doc { width: 720px; margin: 0 auto; background: #fdfdfb; color: #1a1a1a; padding: 76px 84px 90px; font: 16px/1.95 var(--doc); position: relative; }
+.doc + .doc { margin-top: 24px; }
+.doc .red-head { color: #c4201d; text-align: center; font: 700 30px/1.5 SimSun, 'Songti SC', serif; letter-spacing: 4px; padding-bottom: 14px; border-bottom: 2px solid #c4201d; margin-bottom: 40px; }
+.doc h1 { text-align: center; font: 700 22px/1.6 SimHei, 'Microsoft YaHei', sans-serif; margin: 0 0 28px; }
+.doc h2 { font: 700 16px/1.9 SimHei, 'Microsoft YaHei', sans-serif; margin: 20px 0 0; }
+.doc p { text-indent: 2em; }
+.doc .flush { text-indent: 0; }
+.doc .sign { text-align: right; margin-top: 44px; }
+.doc .sign p { text-indent: 0; }
+.doc table { width: 100%; border-collapse: collapse; margin: 16px 0; }
+.doc td, .doc th { border: 1px solid #333; padding: 5px 10px; font-weight: 400; text-align: left; }

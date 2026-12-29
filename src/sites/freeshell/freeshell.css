@@ -1,0 +1,5 @@
+.fs { height: 100%; display: flex; flex-direction: column; background: #17201c; color-scheme: dark; }
+.fs h1 { flex: none; padding: 9px 18px; border-bottom: 1px solid #2a3832; font: 700 15px/1.5 var(--mono); color: #8fd0a0; }
+/* 连字会把 ------ 和 != 画成别的样子，终端里要一格一个字符 */
+.fs .term { flex: 1; height: auto; min-height: 0; font-variant-ligatures: none; font-feature-settings: 'calt' 0; }
+

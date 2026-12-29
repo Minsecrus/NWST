@@ -1,0 +1,20 @@
+.m:has(.llm) { display: flex; flex-direction: column; }
+.m:has(.llm) .m-main { flex: 1; width: 100%; display: flex; flex-direction: column; padding-bottom: 0; }
+.llm { flex: 1; display: flex; flex-direction: column; }
+.llm section { margin-bottom: 30px; }
+.llm-q { width: fit-content; max-width: 82%; margin-left: auto; background: var(--wash); border-radius: 10px; padding: 8px 15px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.llm-a { margin-top: 16px; min-height: 26px; overflow-wrap: anywhere; }
+.m .llm-a pre { white-space: pre-wrap; }
+.m .llm-a pre + p { margin-top: 12px; }
+.m .llm-a code { background: var(--wash); border-radius: 4px; padding: 1px 5px; }
+.llm-a.writing > :last-child::after, .llm-a.writing:empty::after { content: ''; display: inline-block; width: 7px; height: 16px; margin-left: 3px; background: var(--ink); vertical-align: -2px; animation: llm-caret 1s steps(2, jump-none) infinite; }
+@keyframes llm-caret { from { opacity: 1 } to { opacity: 0 } }
+@media (prefers-reduced-motion: reduce) { .llm-a.writing > :last-child::after, .llm-a.writing:empty::after { animation: none; } }
+.llm-refs { margin-top: 10px; font-size: 14px; }
+.llm-refs summary { cursor: pointer; color: var(--ink-2); width: fit-content; }
+.llm-refs blockquote { margin: 10px 0 0; padding-left: 14px; border-left: 2px solid var(--line); }
+.llm-refs blockquote p { color: var(--ink-2); }
+.llm form { position: sticky; bottom: 0; margin-top: auto; background: var(--paper); padding: 10px 0 20px; display: flex; align-items: flex-end; gap: 10px; }
+.llm.empty form { position: static; margin: auto 0; transform: translateY(-40px); }
+.m .llm textarea { min-height: 42px; resize: none; padding: 8px 14px; }
+.llm form .btn { height: 42px; flex: none; }

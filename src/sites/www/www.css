@@ -1,0 +1,4 @@
+.www-list td:nth-child(n + 2) { white-space: nowrap; }
+.www-doc p { font-size: 14px; line-height: 1.9; margin-bottom: 8px; }
+.www-doc table { margin: 4px 0 12px; font-size: 13px; }
+.www-doc .sign { max-width: 760px; text-align: right; margin-top: 20px; }

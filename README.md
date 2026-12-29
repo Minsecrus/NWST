@@ -1,6 +1,24 @@
 # 南梧科学技术大学（NWST）· 失踪的第四教学楼（`CS1000A.00`）
 
-> **性质声明**：本项目为纯属虚构的高校题材硬核互动解谜网页（ARG / 信息考古推理）设计文档。文中所涉“南梧科学技术大学（`nwst.edu.cn`）”及下属机构、社团、人物、课程与历史事件均系原创架空设定，与任何现实高校及机构无关。
+> **性质声明**：本项目为纯属虚构的高校题材硬核互动解谜网页（ARG / 信息考古推理）的源码与设计文档。文中所涉“南梧科学技术大学（`nwst.edu.cn`）”及下属机构、社团、人物、课程与历史事件均系原创架空设定，与任何现实高校及机构无关。
+
+## 开始玩
+
+需要 Node.js 20.19 以上和一台电脑（不支持手机）。
+
+```powershell
+npm install
+```
+
+```powershell
+npm run dev
+```
+
+然后打开 http://localhost:5178 。进度自动存在浏览器里，右上角菜单可以导出、导入存档或重新开始。不知道下一步做什么时，在校聊里直接问队友。
+
+01–07 是设计文档，**含全部剧透**；游戏实际怎么实现以 [09](./09-technical-architecture.md) 和 [src/README.md](./src/README.md) 为准。
+
+---
 
 ## 一、项目定位
 
@@ -29,10 +47,11 @@
 | [01-worldview-and-campus.md](./01-worldview-and-campus.md) | 校名设定、东西中校区空间布局、四教物理真身（`GRID-M04` / `4102`）与全套校园编码/概念体系 |
 | [02-organizations-and-sites.md](./02-organizations-and-sites.md) | `*.nwst.edu.cn` 子域名规划、官方机构与学生社团（`NWLUG` 等）职责切分、真实权限边界与浏览器外壳设计 |
 | [03-characters.md](./03-characters.md) | 2026 级“4102 退课群”4 名新生完整档案（含主角与 `Agent-0` 5 大冷硬破绽）及 2014 年两位历史人物 |
-| [04-storyline-and-endings.md](./04-storyline-and-endings.md) | 四幕主线脉络、玩家动机递进、2014 封存事故与 2026 算力唤醒闭环、三结局设计 |
-| [05-puzzle-chain.md](./05-puzzle-chain.md) | 完整 Mermaid 谜题依赖总图、7 大解谜环、《实验 0》A/B/C 三模冗余消噪表、前端线索捕获判定与无感引导状态机规范、核心常量表 |
+| [04-storyline-and-endings.md](./04-storyline-and-endings.md) | 四幕主线脉络、玩家动机递进、2014 封存事故与 2026 续跑闭环、周四 19:30 进入 `4102` 的逐拍场面、三结局设计 |
+| [05-puzzle-chain.md](./05-puzzle-chain.md) | 完整 Mermaid 谜题依赖总图、7 大解谜环与 3 道核验锁、《实验 0》A/B/C 三模冗余消噪表、游戏内时钟、前端线索捕获判定与无感引导状态机规范、核心常量表 |
 | [06-hidden-letter.md](./06-hidden-letter.md) | 隐藏结局（`OVERRIDE`）完整正文：2016 年陈屿毕业前夕留给未来大一新生的长信 |
 | [07-easter-eggs-and-education.md](./07-easter-eggs-and-education.md) | 零说教教育价值、通关后《课后知识点速查手册》与 8 大极客/校园彩蛋设计 |
 | [08-references-and-credits.md](./08-references-and-credits.md) | 通关后展示的参考文献、延伸学习链接（Linux 101 / Hackergame / 控制论原典等）与开源社区致谢 |
-| [09-technical-architecture.md](./09-technical-architecture.md) | 高拟真系统级技术实现规范（Web `OPFS` + Tauri 2.0 桌面双端构建、真虚拟 POSIX Shell & Git、真 WebCrypto/Diff/SVG 测绘算法、7 大站点全量数据指标、本地 RAG + 可选真 LLM 双模架构） |
-| [10-review-worldview-and-plot.md](./10-review-worldview-and-plot.md) | **（审读稿，非正典）** 世界观与情节展开的问题诊断与修复方案：4 条 S1 结构病灶、破绽与门控互斥、时间线/权限漏洞、代理博弈策略修正、命名考据清单与 P0/P1/P2 修复优先级 |
+| [09-technical-architecture.md](./09-technical-architecture.md) | 技术实现：模拟浏览器、剧情引擎、加密档案、Shell 与 Git 引擎、开发者工具里的线索、界面与字体、目录结构 |
+| [10-review-worldview-and-plot.md](./10-review-worldview-and-plot.md) | **（审读稿，非正典）** 世界观与情节展开的问题诊断与修复方案：4 条 S1 结构病灶、破绽与门控互斥、时间线/权限漏洞、代理博弈策略修正、命名考据清单与 P0/P1/P2 修复优先级；文首附各条采纳状态 |
+| [review/worldview-and-plot-review.md](./review/worldview-and-plot-review.md) | **（审读稿，非正典）** 第二轮独立盲审：对 10 号稿的核查修正，以及谜题门控、人物权限、结局机制方面的补充问题；文首附各条采纳状态 |

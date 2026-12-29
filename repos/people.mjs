@@ -1,0 +1,26 @@
+// 名字和账号与协会官网的历届负责人名单一致；不在名单上的是助教和提 PR 的同学
+export const people = (name, id) => [name, `${id}@mail.nwst.edu.cn`]
+
+export const CY = people('陈屿', 'cy_ops')
+export const HEMU = people('何沐', 'hemu')
+export const YAOY = people('姚远', 'yaoyuan')
+export const QILE = people('齐乐', 'qile')
+export const ZHOUY = people('周砚', 'zhouyan')
+
+export const QINF = people('秦放', 'qinf')
+export const ZHILUO = people('罗致', 'zhiluo')
+export const YYFANG = people('方圆圆', 'yyfang')
+export const HANMO = people('韩默', 'hanmo')
+export const TANGERINE = people('唐果', 'tangerine')
+export const WJX = people('魏嘉贤', 'wjx')
+export const TANY = people('谭咏', 'tany')
+export const RUOSHUI = people('苏若水', 'ruoshui')
+export const PANKE = people('潘柯', 'panke')
+export const MOMO = people('莫雨桐', 'momo_')
+export const AZHE = people('郑哲', 'azhe')
+export const YE10 = people('叶拾', 'ye10')
+export const CUIYI = people('崔屹', 'cuiyi')
+export const SHIYU = people('宋时雨', 'shiyu')
+export const ZHUANGX = people('庄晓', 'zhuangx')
+export const BIRAN = people('毕然', 'biran')
+export const YOUJIA = people('尤佳', 'youjia')

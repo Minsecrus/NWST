@@ -1,0 +1,105 @@
+import { beforeEach, expect, test } from 'vitest'
+import { BOARD_LINE, LAB, PLAYER } from '@/kernel/facts'
+import { game } from '@/kernel/store'
+import type { Io } from '@/kernel/term'
+import { begin, boardShot } from '../story'
+import { consoleShell, opsShell, session } from './host'
+import { decryptLetter } from './Letter'
+import { tagsOf } from './tags'
+
+/** 按顺序喂输入的假终端 */
+const feed = (inputs: string[]) => {
+  let out = ''
+  let i = 0
+  const io: Io = {
+    print: (t = '') => void (out += t + '\n'),
+    write: (t) => void (out += t),
+    clear: () => void (out = ''),
+    sleep: async () => {},
+    ask: async (p) => {
+      const a = inputs[i++]
+      if (a === undefined) throw new Error('输入用完\n' + out.slice(-600))
+      out += p + a + '\n'
+      return a
+    },
+    closed: false,
+  }
+  return { io, text: () => out }
+}
+const plain = (s: string) => s.replace(/\x1b\[[0-9;]*m/g, '')
+
+beforeEach(() => {
+  game().reset()
+  begin()
+})
+
+test('只看自己的屏幕登不进去，旧种子会提示过期，正确四元组可以', async () => {
+  const t = feed([
+    PLAYER.id, '404', '0114-M04-7C8E',
+    LAB.user, 'VLAN-404', LAB.oldSeed, LAB.opsKey,
+    LAB.user, 'VLAN-408', LAB.seed, LAB.opsKey,
+  ])
+  await session()(t.io).catch(() => {})
+  expect(t.text()).toContain('token mismatch')
+  expect(t.text()).toContain('seed expired')
+  expect(game().flags.ops).toBeUndefined()
+
+  const ok = feed([PLAYER.id, '404', LAB.seed.toLowerCase(), LAB.user, 'vlan-404', LAB.seed, LAB.opsKey, 'cat /srv/b4/roster.txt', 'exit'])
+  // 前面错了三次，会先等 15 秒；假终端的 sleep 是空操作
+  await session()(ok.io)
+  expect(ok.text()).toContain('课前核验完成')
+  expect(game().flags.ops).toBeTruthy()
+  expect(plain(ok.text())).toContain('Guide_Node    agent0')
+})
+
+test('后台里的每份关键材料都认得出来，且远程不能仲裁', async () => {
+  game().flag('ops', { key: LAB.opsKey, seed: LAB.seed })
+  const sh = (await opsShell())!
+  const { io } = feed([])
+  const run = async (l: string) => plain((await sh.run(l, io)).output)
+  const want: [string, string][] = [
+    ['cat /srv/b4/roster.txt', 'roster'],
+    ['b4ctl roster', 'roster'],
+    ['cat /srv/b4/protocol-v2014.10.txt', 'protocol'],
+    ['cat /srv/b4/queue/next_batch.txt', 'batch'],
+    ['tail /var/log/d04/r3_watch.log', 'r3'],
+    ['grep 550 /var/log/d04/r3_watch.log | head -3', 'r3'],
+    ['cat /var/log/d04/ap_assoc.log', 'ap'],
+    ['cd /srv/b4/archive/20141115 && cat ir_counter.txt', 'ir'],
+    ['cat room-20141114.txt', 'room2014'],
+    ['cat seal-order.txt', 'seal'],
+    ['cat purge_audit.txt', 'purge'],
+    ['diff report-public.txt report-raw.txt; cat report-raw.txt', 'report'],
+    ['scontrol show job 184209', 'scontrol'],
+    ['cat /srv/b4/4102/agent0_bridge.py', 'bridge'],
+  ]
+  for (const [cmd, tag] of want) expect(tagsOf(await run(cmd)).split(' '), cmd).toContain(tag)
+  expect(await run('ls /srv/b4')).toContain('protocol-v2014.10.txt')
+  expect((await sh.run('b4ctl --quorum-halt', io)).code).toBe(1)
+  expect((await sh.run('cat /etc/4102/hw_priv.key', io)).code).not.toBe(0)
+  expect((await sh.run('rm /srv/b4/roster.txt', io)).code).not.toBe(0)
+})
+
+test('现场：先被驳回，补录离场后仲裁成立', async () => {
+  game().flag('ops', { key: LAB.opsKey, seed: LAB.seed })
+  game().set({ net: 'lab' })
+  game().set({ shots: [boardShot(), { id: '1', title: '名单', url: 'x', at: 0, lines: ['2012-01-01 10:00 zhiluo'] }] })
+  const sh = (await consoleShell())!
+  const t = feed([])
+  const run = async (l: string) => (await sh.run(l, t.io)).code
+  expect(await run('b4ctl --quorum-halt')).toBe(1)
+  expect(t.text()).toContain('在场   4')
+  expect(await run('b4ctl checkout')).toBe(0)
+  expect(await run('b4ctl checkout --evidence /media/clips/clip-01.txt')).toBe(1)
+  expect(await run('b4ctl checkout --evidence nope.txt')).toBe(1)
+  expect(sh.complete('b4ctl checkout --evidence /media/clips/serv').line).toContain(BOARD_LINE.file)
+  expect(await run('b4ctl checkout --evidence /media/clips/' + BOARD_LINE.file)).toBe(0)
+  expect(await run('b4ctl --quorum-halt')).toBe(0)
+  expect(t.text()).toContain('仲裁成立')
+})
+
+test('留信能用机柜私钥真正解开', async () => {
+  game().flag('ops', { key: LAB.opsKey, seed: LAB.seed })
+  const text = await decryptLetter()
+  expect(text).toContain('没走出去的那一个是我')
+})

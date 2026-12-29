@@ -1,0 +1,14 @@
+.m .hpc-filter { display: flex; gap: 10px; margin-bottom: 14px; }
+.m .hpc-filter input { width: 180px; min-width: 0; }
+.m .hpc-scroll { overflow-x: auto; }
+.m .hpc-queue { font: 13px/1.6 var(--mono); }
+.m .hpc-queue th { font-family: var(--sans); }
+.m .hpc-queue th, .m .hpc-queue td { padding: 6px 16px 6px 0; white-space: nowrap; }
+.m .hpc-queue .t { font-variant-numeric: tabular-nums; }
+.m .hpc-dl { display: grid; grid-template-columns: 90px 1fr; gap: 10px 0; margin-top: 18px; }
+.m .hpc-dl dt { color: var(--ink-2); }
+.m .hpc-dl dd { font-family: var(--mono); font-size: 14px; line-height: 26px; }
+.m .hpc-text { max-width: 720px; }
+.m .hpc-text h2:first-child { margin-top: 0; }
+.m .hpc-text table { margin: 12px 0; font-size: 14px; }
+.m .hpc-text td:first-child { white-space: nowrap; font-family: var(--mono); font-size: 13px; }

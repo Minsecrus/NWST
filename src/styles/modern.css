@@ -1,0 +1,35 @@
+/* 2026 年的学生平台与社团站点。各站只换 --accent，其余保持一致。 */
+.m { --accent: var(--leaf); min-height: 100%; background: var(--paper); color: var(--ink); font: 15px/1.75 var(--sans); }
+.m a { color: var(--accent); text-decoration: none; }
+.m a:hover { text-decoration: underline; text-underline-offset: 3px; }
+.m-top { border-bottom: 1px solid var(--line); }
+.m-top > div { max-width: 1040px; margin: 0 auto; padding: 0 28px; height: 56px; display: flex; align-items: center; gap: 26px; }
+.m-top .m-name { font-size: 17px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+.m-top .m-name:hover { text-decoration: none; }
+.m-top nav { display: flex; gap: 20px; flex: 1; }
+.m-top nav a { color: var(--ink-2); white-space: nowrap; }
+.m-top nav a[aria-current] { color: var(--ink); font-weight: 600; }
+.m-main { max-width: 1040px; margin: 0 auto; padding: 32px 28px 72px; }
+.m-main.narrow { max-width: 780px; }
+.m h1 { font-size: 26px; line-height: 1.35; font-weight: 700; letter-spacing: -.01em; }
+.m h2 { font-size: 18px; line-height: 1.5; font-weight: 650; margin: 32px 0 10px; }
+.m h3 { font-size: 15px; font-weight: 650; margin: 22px 0 6px; }
+.m p + p { margin-top: .85em; }
+.m .soft { color: var(--ink-2); }
+.m code, .m pre, .m .mono { font-family: var(--mono); font-size: .92em; }
+.m pre { background: var(--wash); border-radius: 6px; padding: 14px 16px; overflow-x: auto; line-height: 1.6; margin: 12px 0; }
+.m input[type='text'], .m input[type='search'], .m select, .m textarea { border: 1px solid #c4ccc8; border-radius: 6px; padding: 7px 11px; background: #fff; outline: none; }
+.m input:focus, .m textarea:focus, .m select:focus { border-color: var(--accent); }
+.m textarea { width: 100%; min-height: 84px; resize: vertical; line-height: 1.6; }
+.m .btn { border: 0; border-radius: 6px; padding: 7px 16px; background: var(--accent); color: #fff; font-weight: 600; }
+.m .btn:disabled { opacity: .4; cursor: default; }
+.m .btn.plain { background: none; color: var(--accent); padding: 7px 0; font-weight: 500; }
+.m table { border-collapse: collapse; width: 100%; }
+.m th { text-align: left; font-weight: 600; color: var(--ink-2); }
+.m th, .m td { padding: 9px 14px 9px 0; border-bottom: 1px solid var(--line); vertical-align: top; }
+.m .rows > li, .m .rows > article { padding: 15px 0; border-bottom: 1px solid var(--line); }
+.m .rows > :last-child { border-bottom: 0; }
+
+/* 社团技术站：同一套骨架，标题与导航换等宽字 */
+.m.geek .m-name, .m.geek h1, .m.geek h2 { font-family: var(--mono); letter-spacing: 0; }
+.m.geek { font-size: 15px; }

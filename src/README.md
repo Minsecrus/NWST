@@ -1,0 +1,91 @@
+# 源码约定
+
+玩家坐在陆行舟的电脑前，看到的是一个模拟浏览器和右侧的校聊。每个站点是 `src/sites/<名字>/` 下的一个 React 组件。
+
+## 界面规则（最重要）
+
+每放一个元素之前，先问：**一个真实的读者为什么需要它？** 答不上来就不放。默认答案是不放。
+
+不要出现：
+
+- 标题上方的小标签、标题下方的一句话介绍、口号、欢迎语、功能说明。
+- 状态标识、彩色小药丸、圆点、徽章。确实要表达状态时，用正文里的一个词。
+- 重复信息：标签页、站名、导航、标题、正文，同一件事只说一次。列表里每行都一样的字段直接删掉。
+- “共 N 条”“最后更新于”“数据来源”“加载完成”“暂无更多”、版权页脚、联系方式页脚、返回顶部。
+- 用 `·` 串起来的一排小字。帖子需要作者和时间，那就只写作者和时间。
+- 给玩家的提示：“点击查看”“线索”“可截屏”。界面里的字只能是这个网站的开发者会写的字。
+- 表情符号当图标，装饰性图标，卡片套卡片，每块内容都加边框圆角阴影。
+- 套话和凑数内容。五十个帖子要像五十个人写的，不是一个模板换名词。
+
+字号不小于 13px（老行政系统除外，它们整套是 12px 宋体）。层级靠字号、字重和留白，不靠颜色和线框。
+
+## 年代
+
+同一年代的站点必须看起来出自同一批人之手，直接用现成骨架，不另起风格：
+
+| 年代 | 骨架 | 用于 |
+| :--- | :--- | :--- |
+| 2026 学生平台 | `<Modern>`（`ui/modern.tsx`，`styles/modern.css`），只换 `accent` | teahouse rate learn hpc llm |
+| 2026 社团技术站 | `<Modern geek>`，accent 用缺省绿 | lug git tools mirrors freeshell |
+| 2010–2018 行政系统 | `<Legacy>`（`ui/legacy.tsx`，`styles/legacy.css`），12px 宋体、细线表格 | jw nic campus lib www |
+| 2014 地下终端 | `<Terminal era="2014">` | 10.4.0.2、4102 |
+| 纸面公文与旧书 | `<Desk><Paper>`（`ui/doc.tsx`） | 封存令、清场报告 |
+
+骨架不够用时在自己站点里写 `<站名>.css`，选择器加站点前缀。不要改 `styles/` 和 `ui/`。
+
+内容区宽度在 640–1100px 之间变化（右侧校聊会占掉一块），两端都要能看。
+
+## 站点接口
+
+默认导出一个无 props 组件：
+
+```tsx
+import { A, useSite, useTitle, usePageShot, useSeen, useFlag, useClue } from '@/kernel/site'
+
+export default function Site() {
+  const { path, query, go } = useSite()   // path 形如 '/course/CS1000A.00'，query 是 URLSearchParams
+  ...
+}
+```
+
+- 站内外跳转都用 `<A href>`：`/abs`、`?q=`、`lug.nwst.edu.cn/history/staff` 都行。搜索要进地址栏（`go('?q=...')`），这样能后退。
+- `useTitle('...')` 设标签页标题，每个页面都要设，短，具体。
+- `usePageShot({ title, lines, tag?, file?, student? })` 登记玩家按下截屏时会截到的内容：`lines` 是这一页最关键的几行原文，按页面上的样子写。每个有内容的页面都登记；每个页面同时只登记一个。
+- `useSeen('线索名', 条件)`：玩家真的看到那块内容时标记。
+- `useFlag('名字')` 读剧情状态。`game().flag(k, v)` 写，只写自己站点的状态，键名加站点前缀。
+- 游戏内时间：`useGame(s => s.clock)` 配合 `@/kernel/clock`。今天是 2026-09-21（周一）到 09-24（周四）。09-25 是中秋。
+- 编号、人名、参数一律从 `@/kernel/facts` 引入，不要手写。
+- 未知路径给出这个网站会给的“找不到页面”，一句话即可。
+
+## 单站预览
+
+开发服务器已在 5178 端口运行，不要另开。
+
+`http://localhost:5178/?only=jw.nwst.edu.cn/timetable&clues=receipt&flags=lab0,drop:2&clock=1170`
+
+`only` 模式不读写存档，可以多开互不影响。`clock` 是从周一 00:00 起的分钟数。
+
+## 线索与截屏标记
+
+`tag` 供剧情识别截屏内容，`clue` 供剧情判断玩家见过什么。名字不能改。
+
+| 页面 | clue | tag |
+| :--- | :--- | :--- |
+| jw 退课回执（展开日志后） | `receipt` | `receipt` |
+| rate 011400 | `course2014` | `course2014` |
+| teahouse zero_index 旧帖 | `zeroindex` | `zeroindex` |
+| teahouse 消失地标图鉴 | `lou228` | `lou228` |
+| learn 2014 作业归档 | `ip2014` | `ip2014` |
+| learn 实验 0 | `lab0` | `lab0` |
+| lug 历届负责人 | `staff` | `staff` |
+| lug 黑板报 2014 无线普查 | `survey` | `survey` |
+| lug 黑板报 2014-11-15 | `board0110` | `board0110`，`file` 用 `BOARD_LINE.file` |
+| tools 画出三个正确的圆 | `circles` | `plot` |
+| campus 总平图（看到 2009 图层） | `map2009` | `map` |
+| campus 能耗，4 号排风亭支路 | `energy` | `energy` |
+| campus 风机异响工单 | `ticket` | `ticket` |
+| hpc 队列里看到 184209 | `job` | `job` |
+| nic 子网表 | `subnet` | `subnet` |
+| lib 1965 年《控制论导论》 | `opac` | `opac` |
+| git 被撤回的运维备忘 | `memo` | `memo` |
+| git / freeshell 看到留信密文 | `letter` | `letter` |

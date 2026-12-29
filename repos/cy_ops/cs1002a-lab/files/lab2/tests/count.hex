@@ -1,0 +1,8 @@
+3000    ; 起始地址
+5020    ; AND R0, R0, #0
+5260    ; AND R1, R1, #0
+126A    ; ADD R1, R1, #10
+1001    ; ADD R0, R0, R1
+127F    ; ADD R1, R1, #-1
+03FC    ; BRp 回到上面那条 ADD R0, R0, R1
+F025    ; HALT

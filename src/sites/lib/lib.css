@@ -1,0 +1,16 @@
+.l .lib-form { display: flex; gap: 6px; margin: 4px 0 14px; }
+.l .lib-form input { width: 340px; min-width: 0; }
+.l .lib-nw { white-space: nowrap; }
+.l .lib-pages { margin-top: 10px; display: flex; gap: 10px; }
+.l .lib-marc { width: 100%; max-width: 760px; }
+.l .lib-marc td:first-child { width: 40px; color: #666; }
+.l .lib-marc th { width: 110px; }
+.l .lib-copies td { padding-right: 28px; }
+.l .lib-text { margin-bottom: 26px; }
+.l .lib-text p { text-indent: 2em; }
+.l .lib-text .lib-sign { text-align: right; text-indent: 0; }
+.l .lib-hours { margin-bottom: 8px; }
+.l .lib-clc td:first-child { width: 80px; }
+.l .lib-clc td { padding-right: 24px; }
+.l .lib-clc .sub { padding-left: 24px; }
+.l .lib-clc .sub2 { padding-left: 48px; }

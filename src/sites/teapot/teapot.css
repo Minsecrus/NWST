@@ -1,0 +1,4 @@
+.teapot { min-height: 100%; background: #fff; color: #000; font: 16px/1.5 'Times New Roman', SimSun, serif; text-align: center; padding: 8px; }
+.teapot h1 { font-size: 32px; font-weight: 700; margin: 14px 0; }
+.teapot hr { border: 0; border-top: 1px solid #888; margin: 8px 0; }
+.teapot p { padding: 8px 24px; }

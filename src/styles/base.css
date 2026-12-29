@@ -1,0 +1,31 @@
+@import '@fontsource-variable/inter/index.css';
+@import '@fontsource-variable/noto-sans-sc/index.css';
+@import '@fontsource/maple-mono/400.css';
+@import '@fontsource/maple-mono/700.css';
+
+:root {
+  /* Noto Sans SC 就是思源黑体。按字切片，浏览器只下载页面上用到的那几片。 */
+  --sans: 'Inter Variable', 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', sans-serif;
+  --mono: 'Maple Mono', Consolas, 'Noto Sans SC Variable', 'PingFang SC', 'Microsoft YaHei', monospace;
+  --admin: Tahoma, Verdana, SimSun, NSimSun, 'Songti SC', serif;
+  --doc: FangSong, STFangsong, 'Songti SC', SimSun, serif;
+
+  --ink: #1b2320;
+  --ink-2: #5a6661;
+  --line: #dde2df;
+  --wash: #f3f5f4;
+  --paper: #ffffff;
+  --leaf: #21604a;
+  --warn: #b23b2e;
+}
+* { box-sizing: border-box; }
+html, body, #root { height: 100%; margin: 0; }
+body { font: 15px/1.7 var(--sans); color: var(--ink); background: #cfd6d2; overflow: hidden; -webkit-font-smoothing: antialiased; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+a { color: inherit; }
+h1, h2, h3, p, ul, ol, dl, dd, figure { margin: 0; padding: 0; }
+ul, ol { list-style: none; }
+img, svg { display: block; }
+:focus-visible { outline: 2px solid var(--leaf); outline-offset: 2px; }
+::selection { background: #bfe0d1; }

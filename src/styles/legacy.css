@@ -1,0 +1,24 @@
+/* 2010–2018 年的行政系统：教务、图书馆、后勤、网信。整套一致，不做现代化。 */
+.l { min-height: 100%; background: #fff; color: #222; font: 12px/1.7 var(--admin); }
+.l a { color: #0b4a91; text-decoration: none; }
+.l a:hover { color: #c00; text-decoration: underline; }
+.l-head { background: #1d4f8c; color: #fff; padding: 11px 16px; font-size: 18px; font-weight: 700; font-family: SimHei, 'Microsoft YaHei', sans-serif; letter-spacing: 1px; display: flex; align-items: baseline; }
+.l-head .l-user { margin-left: auto; font: 12px var(--admin); letter-spacing: 0; }
+.l-nav { background: #e6eef8; border-bottom: 1px solid #a9c0dc; padding: 0 8px; display: flex; }
+.l-nav a { padding: 5px 13px; border-right: 1px solid #c4d4e8; }
+.l-nav a[aria-current] { background: #fff; color: #222; font-weight: 700; }
+.l-body { padding: 14px 16px 40px; max-width: 1080px; }
+.l h1 { font: 700 14px/1.6 var(--admin); color: #1d4f8c; border-bottom: 1px solid #a9c0dc; padding-bottom: 4px; margin: 0 0 10px; }
+.l h2 { font: 700 12px/1.7 var(--admin); margin: 18px 0 6px; }
+.l p { margin: 0 0 8px; max-width: 760px; }
+.l table { border-collapse: collapse; background: #fff; }
+.l table.full { width: 100%; }
+.l th, .l td { border: 1px solid #b5c7de; padding: 4px 8px; text-align: left; vertical-align: top; }
+.l th { background: #e6eef8; font-weight: 400; white-space: nowrap; }
+.l input[type='text'], .l select, .l textarea { font: 12px var(--admin); border: 1px solid #7f9db9; padding: 2px 4px; background: #fff; border-radius: 0; }
+.l button { font: 12px var(--admin); padding: 2px 12px; border: 1px solid #7b8ea6; border-radius: 0; background: linear-gradient(#fff, #dfe7f1); color: #222; }
+.l button:active { background: #dfe7f1; }
+.l button:disabled { color: #999; }
+.l .red { color: #c00; }
+.l .num { font-family: Tahoma, sans-serif; }
+.l pre { font: 12px/1.6 Consolas, 'Courier New', NSimSun, monospace; background: #f6f6f6; border: 1px solid #ccc; padding: 8px 10px; white-space: pre-wrap; word-break: break-all; margin: 6px 0; }

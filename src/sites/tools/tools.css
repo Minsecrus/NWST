@@ -1,0 +1,61 @@
+.tools-home { font-size: 18px; }
+.tools-home li { padding: 7px 0; }
+.tools-hide { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.tools-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.tools-two textarea { display: block; height: 210px; font-size: 14px; }
+.tools-two .mono, .tools-diff { font-variant-ligatures: none; }
+.tools-two select { width: 100%; margin-bottom: 8px; }
+.tools-file { height: 210px; border: 1px solid #c4ccc8; border-radius: 6px; display: grid; place-content: center; justify-items: center; padding: 0 16px; word-break: break-all; }
+.tools-pick { display: inline-block; margin-top: 4px; color: var(--accent); cursor: pointer; }
+.tools-hide:focus-visible + .tools-sum { outline: 2px solid var(--leaf); }
+.tools-sum { display: block; min-height: 3.2em; margin-top: 12px; font: 15px/1.6 var(--mono); word-break: break-all; }
+.tools-verdict { margin-top: 22px; font-size: 18px; font-weight: 650; }
+
+.tools-diff { margin-top: 26px; font: 14px/1.7 var(--mono); }
+.tools-diff > div { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
+.tools-diff > div > div { display: grid; grid-template-columns: 38px minmax(0, 1fr); min-height: 1.7em; }
+.tools-diff i { font-style: normal; color: #98a39e; text-align: right; padding-right: 12px; user-select: none; }
+.tools-diff span { white-space: pre-wrap; word-break: break-word; }
+.tools-diff .on .a { background: #fbeeec; }
+.tools-diff .on .b { background: #eaf5ef; }
+.tools-diff .none { background: #f7f8f8; }
+.tools-diff del, .tools-diff ins { text-decoration: none; border-radius: 2px; }
+.tools-diff del { background: #f2b8b0; }
+.tools-diff ins { background: #a5dabf; }
+
+.tools-time { display: grid; grid-template-columns: 300px 190px; gap: 14px; align-items: center; }
+.m .tools-time input, .m .tools-time output { font-size: 19px; }
+.tools-time output { padding: 0 12px; min-height: 1.75em; white-space: nowrap; }
+.tools-time output span { font-family: var(--sans); font-size: 15px; color: var(--ink-2); margin-left: 6px; }
+
+.cover-wrap { container-type: inline-size; }
+.cover { display: grid; grid-template-columns: 276px minmax(0, 1fr); gap: 28px; align-items: start; }
+.cover-params { display: flex; gap: 22px; }
+.m .cover input { width: 58px; padding: 4px 8px; font-variant-numeric: tabular-nums; }
+.m .cover table { margin-top: 14px; table-layout: fixed; }
+.m .cover th, .m .cover td { border: 0; padding: 3px 6px 3px 0; vertical-align: middle; white-space: nowrap; }
+.cover th:first-child { width: 28px; }
+.cover th:last-child { width: 58px; }
+.cover td:last-child { font-variant-numeric: tabular-nums; }
+.cover-plot { position: relative; min-width: 0; }
+.cover-plot svg { touch-action: none; user-select: none; cursor: crosshair; }
+.cover-plot svg:active { cursor: grabbing; }
+.cover-frame { fill: none; stroke: #aeb8b3; }
+.cover-grid { stroke: #d5dcd8; fill: none; shape-rendering: crispEdges; }
+.cover-place { fill: #a3b0a9; font-size: 13px; text-anchor: middle; dominant-baseline: central; }
+.cover-ring { fill: var(--leaf); fill-opacity: .07; stroke: var(--leaf); stroke-width: 1.6; }
+.cover-ap { fill: var(--leaf); }
+.cover-no { font: 700 14px var(--mono); fill: var(--ink); stroke: #fff; stroke-width: 3; paint-order: stroke; }
+.cover-axis { font: 13px var(--mono); fill: var(--ink-2); text-anchor: middle; }
+.cover-zoom { position: absolute; top: 30px; right: 8px; display: grid; border: 1px solid #c4ccc8; border-radius: 6px; background: #fff; overflow: hidden; }
+.cover-zoom button { border: 0; background: none; width: 30px; height: 30px; font-size: 18px; line-height: 1; }
+.cover-zoom button:hover { background: var(--wash); }
+.cover-zoom button + button { border-top: 1px solid var(--line); }
+.cover-at { position: absolute; left: 29px; bottom: 1px; padding: 1px 8px; background: #ffffffd9; font: 13px/1.7 var(--mono); }
+@container (max-width: 760px) {
+  .cover { grid-template-columns: minmax(0, 1fr); gap: 16px; }
+  .cover-form { display: grid; grid-template-columns: auto auto; justify-content: start; gap: 0 32px; align-items: start; }
+  .m .cover table { width: 276px; margin-top: 0; grid-row: 1 / 3; }
+  .cover-params { flex-direction: column; gap: 8px; }
+  .cover .btn { justify-self: start; }
+}

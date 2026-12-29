@@ -1,0 +1,3 @@
+repos/** -text
+sealed/** -text
+src/data/** -text

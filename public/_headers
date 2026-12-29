@@ -1,0 +1,4 @@
+/api/jw/drop/*
+  X-Legacy-Course: 011400
+/api/learn/lab0/*
+  X-D04-Observation-Slot: Group-A

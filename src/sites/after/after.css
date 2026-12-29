@@ -1,0 +1,9 @@
+.after dl { margin-top: 26px; }
+.after dl > div { padding: 15px 0; border-top: 1px solid var(--line); display: grid; grid-template-columns: 210px 1fr; gap: 4px 28px; }
+.after dt { font-weight: 650; }
+.after h2 { margin-top: 44px; }
+.after ul li { padding: 5px 0; }
+.after ul a { font-weight: 600; margin-right: 14px; }
+.after .refs li { color: var(--ink-2); }
+.after main > p { margin-top: 22px; }
+.after-act { margin-top: 44px; display: flex; align-items: center; gap: 22px; flex-wrap: wrap; }

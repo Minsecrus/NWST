@@ -1,0 +1,205 @@
+import { toDate } from '@/kernel/clock'
+import { BOARD_LINE, LAB, PLAYER } from '@/kernel/facts'
+import { coreutils } from '@/kernel/sh/coreutils'
+import { createShell } from '@/kernel/sh/shell'
+import { makeSlurm } from '@/kernel/sh/slurm'
+import type { Cmd, Shell, VfsTree } from '@/kernel/sh/types'
+import { createVfs } from '@/kernel/sh/vfs'
+import { game } from '@/kernel/store'
+import type { Io, Program } from '@/kernel/term'
+import type { Shot } from '@/kernel/types'
+import { archive, openArchive } from './archive'
+
+const HELP = `用法: b4ctl <命令>
+
+  roster                     本组席位
+  checkout                   查看未离场的人
+  checkout --evidence FILE   凭记录补录离场
+  --quorum-halt              三人到场，联合仲裁（仅本地控制台）
+`
+const flags = () => game().flags
+/** 2014 年定格在进 4 出 3；三个人下井后变成进 7。补录离场后出 4。 */
+const count = () => ({ in: game().net === 'lab' ? 7 : 4, out: flags()['lab.checkout'] ? 4 : 3 })
+
+/** 在文件里找一条“本人账号、晚于断电”的记录 */
+function findEvidence(text: string): 'ok' | 'who' | 'early' | 'none' {
+  if (!/cy_ops|陈屿/.test(text)) return /\d{4}-\d\d-\d\d/.test(text) ? 'who' : 'none'
+  const stamps = [...text.matchAll(/(\d{4})-(\d\d)-(\d\d)[ T]+(\d\d):(\d\d)/g)].map((m) => m.slice(1).join(''))
+  if (!stamps.length) return 'none'
+  return stamps.some((s) => s > '201411150030') ? 'ok' : 'early'
+}
+
+const b4ctl = (local: boolean): Cmd => async (c) => {
+  const [a, b, file] = c.args
+  if (a === 'roster') {
+    c.out(c.sh.vfs.read('/srv/b4/roster.txt'))
+    return 0
+  }
+  if (a === '--quorum-halt') {
+    if (!local) {
+      c.err('b4ctl: local console required\n')
+      return 1
+    }
+    const n = count()
+    const inside = n.in - n.out
+    c.io.print(`应到   4    A  B  C  GUIDE\n在场   ${inside}    进 ${n.in} / 出 ${n.out}`)
+    await c.io.sleep(900)
+    if (inside >= 4) {
+      c.io.print('\n引导节点有效，仲裁驳回。\n未离场 1，自 2014-11-15 00:10 起，见 b4ctl checkout')
+      game().flag('lab.rejects', (Number(flags()['lab.rejects']) || 0) + 1)
+      return 1
+    }
+    c.io.print('\n引导节点缺席。联合授权书 3 / 3。\n仲裁成立，处置权移交 4102。')
+    game().flag('lab.quorum', true)
+    return 0
+  }
+  if (a === 'checkout') {
+    if (flags()['lab.checkout']) {
+      c.out('没有未离场的人。\n')
+      return 0
+    }
+    if (b !== '--evidence') {
+      c.out(
+        `进场   2014-11-15 00:10:41   检修口   cy_ops\n离场   无记录\n\n补录离场   b4ctl checkout --evidence FILE\n要求       本人账号留下的记录，时间晚于断电（2014-11-15 00:30:00）\n${local ? '你的截屏在 /media/clips\n' : ''}`,
+      )
+      return 0
+    }
+    if (!local) {
+      c.err('b4ctl: local console required\n')
+      return 1
+    }
+    if (!file) {
+      c.err('b4ctl: --evidence 后面要跟文件\n')
+      return 2
+    }
+    const path = c.sh.vfs.resolve(c.sh.cwd, file, c.sh.opts.home)
+    if (c.sh.vfs.stat(path)?.type !== 'file') {
+      c.err(`b4ctl: ${file}: 没有这个文件\n`)
+      return 1
+    }
+    c.io.print('核对账号与时间……')
+    await c.io.sleep(1100)
+    const r = findEvidence(c.sh.vfs.read(path))
+    if (r !== 'ok') {
+      c.err({ who: '不是 cy_ops 留下的记录。\n', early: '记录早于断电时刻，不能证明他已离场。\n', none: '文件里没有带时间的本人记录。\n' }[r])
+      game().flag('lab.rejects', (Number(flags()['lab.rejects']) || 0) + 1)
+      return 1
+    }
+    game().flag('lab.checkout', true)
+    c.io.print(`补录离场 1。\n在场   3    进 7 / 出 4`)
+    return 0
+  }
+  c.out(HELP)
+  return a && a !== '--help' && a !== '-h' ? 2 : 0
+}
+
+const slug = (s: Shot, n: number) => s.file ?? `clip-${String(n).padStart(2, '0')}.txt`
+export const clipFiles = (shots: Shot[]): VfsTree => {
+  const t: VfsTree = {}
+  shots.forEach((s, i) => (t['/media/clips/' + slug(s, shots.length - i)] = [s.title, s.url, '', ...s.lines].join('\n') + '\n'))
+  return t
+}
+
+type OnRun = (line: string, output: string) => void
+
+/** 远程运维终端 */
+export async function opsShell(onRun?: OnRun): Promise<Shell | null> {
+  const a = await archive()
+  if (!a) return null
+  return createShell({
+    vfs: createVfs(a.tree, { owner: 'root' }),
+    user: LAB.user,
+    host: 'b4',
+    home: '/home/svc_teach_old',
+    cmds: { ...coreutils, ...makeSlurm({ privileged: true }), b4ctl: b4ctl(false) },
+    now: () => toDate(game().clock),
+    onRun,
+  })
+}
+
+/** 4102 本地控制台 */
+export async function consoleShell(onRun?: OnRun): Promise<Shell | null> {
+  const a = await archive()
+  if (!a) return null
+  const shots = game().shots
+  const tree: VfsTree = { ...a.tree, ...clipFiles(shots), '/root/.keep': '' }
+  return createShell({
+    vfs: createVfs(tree, { owner: 'root' }),
+    user: 'root',
+    host: '4102',
+    home: '/root',
+    cmds: { ...coreutils, ...makeSlurm({ privileged: true }), b4ctl: b4ctl(true) },
+    now: () => toDate(game().clock),
+    onRun,
+  })
+}
+
+let fails = 0
+const normVlan = (s: string) => (/^\d+$/.test(s.trim()) ? 'VLAN-' + s.trim() : s.trim().toUpperCase())
+
+/** login 提示符。学生学号进签到，运维账号进后台；成功进入后台时返回 true。 */
+export async function login(io: Io): Promise<boolean> {
+  while (!io.closed) {
+    if (fails >= 3) {
+      io.print('尝试过多，15 秒后再试。')
+      await io.sleep(15000)
+      fails = 0
+    }
+    const user = (await io.ask('login: ')).trim()
+    if (!user) continue
+    const student = /^pb\d{8}$/i.test(user)
+    if (!student && user !== LAB.user) {
+      io.print('unknown user')
+      fails++
+      continue
+    }
+    if (student && user.toUpperCase() !== PLAYER.id) {
+      io.print('只能为本人核验')
+      continue
+    }
+    const vlan = normVlan(await io.ask('vlan: '))
+    const seed = (await io.ask('seed: ')).trim().toUpperCase()
+    const ops = student ? '' : (await io.ask('ops_key: ')).trim()
+    await io.sleep(500)
+    if (seed === LAB.oldSeed) {
+      io.print('seed expired (issued 2014-11)\n')
+      fails++
+      continue
+    }
+    if (student) {
+      if (vlan === LAB.vlan && seed === LAB.seed) {
+        game().flag('signin', true)
+        io.print(`\n${PLAYER.id} ${PLAYER.name}  课前核验完成\n2026-09-24 19:30  4102  现场点名\n`)
+        fails = 0
+      } else {
+        io.print('token mismatch\n')
+        fails++
+      }
+      continue
+    }
+    if (await openArchive(ops, { host: LAB.host, port: LAB.port, vlan, seed })) {
+      fails = 0
+      game().flag('ops', { key: ops, seed })
+      return true
+    }
+    io.print('token mismatch\n')
+    fails++
+  }
+  return false
+}
+
+/** 完整会话：需要时登录，然后进入 shell。浏览器页面和 ssh 共用。 */
+export const session =
+  (onRun?: OnRun): Program =>
+  async (io) => {
+    if (!game().flags.ops) {
+      io.print('D04  4102\n')
+      if (!(await login(io))) return
+    }
+    const sh = await opsShell(onRun)
+    if (!sh) return
+    io.print('Last login: Fri Nov 14 23:52:07 2014 from 10.4.1.9\n')
+    io.print(sh.vfs.read('/etc/motd'))
+    await sh.repl(io)
+  }
+export { BOARD_LINE }

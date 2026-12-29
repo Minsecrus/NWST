@@ -1,0 +1,78 @@
+.git { container-type: inline-size; font-variant-numeric: tabular-nums; font-variant-ligatures: none; }
+.git h1 { font-size: 20px; overflow-wrap: anywhere; }
+.git-head { margin-bottom: 22px; }
+.git-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 20px; margin-top: 14px; }
+.git-bar select { max-width: 190px; padding: 5px 8px; font-family: var(--mono); font-size: 13px; }
+.git-bar nav { display: flex; gap: 18px; }
+.git-bar nav a { color: var(--ink-2); }
+.git-bar nav a[aria-current] { color: var(--ink); font-weight: 600; }
+.git-side { margin-left: auto; }
+.git-clone { margin-left: auto; display: flex; align-items: center; gap: 12px; min-width: 0; }
+.git-clone code { font-size: 13px; overflow-wrap: anywhere; }
+.m .git-clone .btn { padding: 0; white-space: nowrap; }
+
+.git-repos > li { display: grid; grid-template-columns: 1fr auto; gap: 2px 20px; }
+.git-repos time { color: var(--ink-2); }
+.git-repos p { grid-column: 1 / -1; color: var(--ink-2); }
+
+.git-files td, .git-commits td { white-space: nowrap; color: var(--ink-2); }
+.m .git-files td { padding-top: 6px; padding-bottom: 6px; }
+.git-files td:last-child { padding-right: 0; }
+.git-files td:first-child { font-family: var(--mono); font-size: 14px; }
+.git-files td:nth-child(2) { width: 100%; max-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.m .git-files td:nth-child(2) a { color: var(--ink-2); }
+.git-commits td:first-child { width: 100%; white-space: normal; }
+.git-commits td:last-child { padding-right: 0; }
+
+/* 代码、追溯、改动共用的表 */
+.m .git-code { font: 13px/1.6 var(--mono); font-variant-ligatures: none; }
+.m .git-code td { padding: 0 12px 0 0; border: 0; white-space: pre; tab-size: 8; }
+.m .git-code.wrap td:last-child { white-space: pre-wrap; overflow-wrap: anywhere; }
+.m .git-code .git-n { width: 1px; padding-right: 16px; text-align: right; color: #a3ada8; user-select: none; }
+.git-c { color: #7b8782; }
+.git-s { color: #8c5a1c; }
+.git-k { color: var(--accent); }
+
+.m .git-blame td:first-child { width: 230px; max-width: 230px; font: 13px/1.6 var(--sans); }
+.git-blame td:first-child > div { display: flex; gap: 12px; }
+.git-blame td:first-child a { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; color: var(--ink-2); }
+.git-blame time { color: #a3ada8; }
+.m .git-blame .git-cut td { border-top: 1px solid var(--line); }
+
+.git h2 { margin-top: 0; }
+.git-msg { white-space: pre-wrap; margin-bottom: 10px; }
+.git-meta { color: var(--ink-2); overflow-wrap: anywhere; }
+.git-meta time { margin-left: 20px; white-space: nowrap; }
+.git-meta + p { margin: 14px 0 0; }
+.git-changed { margin-top: 18px; font-size: 13px; }
+.git ins { color: #1f7a46; text-decoration: none; }
+.git del { color: var(--warn); text-decoration: none; }
+.git section { margin-top: 30px; }
+.git section h3 { font-family: var(--mono); font-weight: 400; color: var(--ink-2); overflow-wrap: anywhere; }
+.m .git-diff .git-n { min-width: 34px; padding-right: 10px; }
+.git-diff i { font-style: normal; user-select: none; }
+.git-add td { background: #e5f4ea; }
+.git-del td { background: #fbeae8; }
+.git-hunk td { background: var(--wash); color: var(--ink-2); }
+
+.git-md { margin-top: 34px; max-width: 760px; }
+.git-head + .git-md { margin-top: 0; }
+.m .git-md h1 { font-family: var(--sans); font-size: 24px; margin-bottom: 14px; }
+.m .git-md h2 { font-family: var(--sans); margin-top: 30px; }
+.git-md > ul, .git-md > ol { margin: .7em 0; padding-left: 1.5em; }
+.git-md > ul { list-style: disc; }
+.git-md > ol { list-style: decimal; }
+.git-md li { white-space: pre-line; }
+.git-md table { margin: 12px 0; }
+.git-md td { font-size: 14px; }
+.m .git-md :not(pre) > code { background: var(--wash); border-radius: 4px; padding: 1px 5px; }
+.git-md hr { border: 0; border-top: 1px solid var(--line); margin: 24px 0; }
+
+.git-raw { min-height: 100%; margin: 0; background: var(--paper); padding: 10px 14px; font: 13px/1.5 var(--mono); font-variant-ligatures: none; white-space: pre-wrap; overflow-wrap: anywhere; }
+
+/* 右侧校聊会占掉一块，按内容区自己的宽度收窄 */
+@container (max-width: 660px) {
+  .git-clone { margin-left: 0; }
+  .m .git-blame td:first-child { width: 130px; max-width: 130px; }
+  .git-blame time { display: none; }
+}

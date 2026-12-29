@@ -1,0 +1,14 @@
+{
+  "course": "CS1000A.00",
+  "legacy_ref": "011400",
+  "lab": "lab0",
+  "student": "PB26110204",
+  "observation_slot": "Group-A",
+  "issued_at": "2026-09-22T19:30:00+08:00",
+  "sheet": {
+    "host": "10.4.0.2",
+    "port": 4102,
+    "vlan": "VLAN-404",
+    "seed": "0114-M04-7C8E"
+  }
+}

@@ -1,0 +1,13 @@
+.rate-search { display: flex; gap: 10px; }
+.rate-search input { flex: 1; min-width: 0; }
+.rate-home .rate-search { max-width: 620px; }
+.rate-home .rate-search input { padding: 11px 14px; font-size: 16px; }
+.m-top .rate-search { width: 260px; margin-left: auto; }
+.rate-name { font-size: 17px; font-weight: 600; }
+.rate-by { color: var(--ink-2); font-size: 14px; }
+.rate-by > * + * { margin-left: 12px; }
+.rate-list { max-width: 780px; }
+.rate-list > li { padding: 16px 0; }
+.rate-list p { margin-top: 4px; }
+.rate-facts { color: var(--ink-2); margin-top: 8px; }
+.rate-say { font-size: 17px; margin-top: 18px; max-width: 780px; }
