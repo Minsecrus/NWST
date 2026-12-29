@@ -168,7 +168,7 @@ export const beats: Beat[] = [
       at(3, '00:32'),
       cap(3, '01:40'),
       pause(4000),
-      ...say('shennian', 'shennian', '还没睡。你进去了？', '我一直觉得她不对。她拍的书根本不在架上。', '你在里面看看她是谁。看到什么截给我，别发群里。'),
+      ...say('shennian', 'shennian', '还没睡。你进去了？', '我一直觉得她不对。她拍的书根本不在架上。', '你在里面看看她是谁。敲 ls /srv/b4 看有哪些文件，用 cat 加完整路径打开，比如 cat /srv/b4/README.txt 这样。', '看到什么截给我，别发群里。'),
     ],
   },
   {
@@ -290,8 +290,8 @@ export const beats: Beat[] = [
       ...say('room', 'mingche', '那年进来四个，出去三个。剩那个后来到底出去了吗，有人写过没有？'),
       ...say('room', 'shennian', '他当晚在开物社的黑板报上写过一条。'),
       ...(s.shots.some((x) => x.tag === 'board0110')
-        ? say('room', 'shennian', '你截过那一页。截屏都在 /media/clips。')
-        : [{ t: 'shot', shot: boardShot() } as const, ...say('room', 'shennian', '我下来之前把那一页存在手机里了，刚传到 /media/clips。')]),
+        ? say('room', 'shennian', '你截过那一页。截屏都在 /media/clips，servers-log 开头的那个。')
+        : [{ t: 'shot', shot: boardShot() } as const, ...say('room', 'shennian', '我下来之前把那一页存在手机里了，刚传到 /media/clips，servers-log 开头的那个。')]),
     ],
   },
   {

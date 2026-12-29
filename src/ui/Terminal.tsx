@@ -20,12 +20,19 @@ function paint(codes: string, cls: string[]): string[] {
   return cls
 }
 
+/** 输出里能点的网址。re 要整个括起来 */
+export interface Links {
+  re: RegExp
+  open(url: string): unknown
+}
+
 /** cursor 是光标在第几个字上，画成一个方块 */
-function Ansi({ text, cursor, mark }: { text: string; cursor?: number; mark?: Ref<HTMLSpanElement> }) {
+function Ansi({ text, cursor, mark, links }: { text: string; cursor?: number; mark?: Ref<HTMLSpanElement>; links?: Links }) {
   const out: ReactNode[] = []
   let cls: string[] = []
   let left = cursor ?? -1
-  const put = (s: string, i: string) => s && out.push(cls.length ? <span key={i} className={cls.join(' ')}>{s}</span> : s)
+  const link = (s: string) => (links ? s.split(links.re).map((x, i) => (i % 2 ? <span key={i} role="link" className="term-url" onClick={() => links.open(x)}>{x}</span> : x)) : s)
+  const put = (s: string, i: string) => s && out.push(cls.length ? <span key={i} className={cls.join(' ')}>{link(s)}</span> : link(s))
   text.split(/(\x1b\[[0-9;?]*[A-Za-z])/).forEach((part, i) => {
     const m = /^\x1b\[([0-9;?]*)([A-Za-z])$/.exec(part)
     if (m) {
@@ -230,7 +237,7 @@ function useLine(con: Console, input: React.RefObject<HTMLInputElement | null>, 
 const wide = (s: string) => [...s].reduce((n, c) => n + (/[\u1100-\u115f\u2e80-\ua4cf\uac00-\ud7a3\uf900-\ufaff\ufe30-\ufe6f\uff00-\uff60]/.test(c) ? 2 : 1), 0)
 
 /** era: '2014' 是地下那台老机器，'2026' 是社团的网页沙盒 */
-export function Terminal({ program, era, autoFocus = true }: { program: Program; era: '2014' | '2026'; autoFocus?: boolean }) {
+export function Terminal({ program, era, autoFocus = true, links }: { program: Program; era: '2014' | '2026'; autoFocus?: boolean; links?: Links }) {
   const [root, setRoot] = useState<Console | null>(null)
   useEffect(() => {
     const c = new Console()
@@ -238,10 +245,10 @@ export function Terminal({ program, era, autoFocus = true }: { program: Program;
     void program(c)
     return () => c.close()
   }, [program])
-  return root ? <View key={era} root={root} era={era} autoFocus={autoFocus} /> : <div className={`term term-${era}`} />
+  return root ? <View key={era} root={root} era={era} autoFocus={autoFocus} links={links} /> : <div className={`term term-${era}`} />
 }
 
-function View({ root, era, autoFocus }: { root: Console; era: string; autoFocus: boolean }) {
+function View({ root, era, autoFocus, links }: { root: Console; era: string; autoFocus: boolean; links?: Links }) {
   // tmux 开着时看到的是它里面那块屏幕
   const stack = [root]
   while (stack[stack.length - 1].child) stack.push(stack[stack.length - 1].child!)
@@ -348,7 +355,7 @@ function View({ root, era, autoFocus }: { root: Console; era: string; autoFocus:
         </>
       ) : (
         <>
-          {above && <pre><Ansi text={above} /></pre>}
+          {above && <pre><Ansi text={above} links={links} /></pre>}
           <label className="term-line">
             <span className="term-prompt">
               {l.find ? `(reverse-i-search)\`` : <Ansi text={tail + (asking?.prompt ?? '')} />}

@@ -1,6 +1,6 @@
 import { beforeEach, expect, test } from 'vitest'
 import { BOARD_LINE, LAB, PLAYER } from '@/kernel/facts'
-import { game } from '@/kernel/store'
+import { curUrl, game } from '@/kernel/store'
 import type { Io } from '@/kernel/term'
 import { begin, boardShot } from '../story'
 import { consoleShell, opsShell, session } from './host'
@@ -112,6 +112,36 @@ test('结课归档之后，名单、队列和日志都停在离场那一刻', as
   expect(await run('head -1 /srv/b4/queue/next_batch.txt')).toContain('已停止')
   expect(await run('squeue -j 184209')).toContain('Invalid job id')
   expect(await run('ps aux')).not.toContain('r3_watch')
+})
+
+test('没用过终端的人也能往下走', async () => {
+  game().flag('ops', { key: LAB.opsKey, seed: LAB.seed })
+  const ops = (await opsShell())!
+  const far = async (l: string) => plain((await ops.run(l, feed([]).io)).output)
+  // 沈念教的那两句照敲就行
+  expect(await far('ls /srv/b4')).toContain('roster.txt')
+  expect(await far('cat /srv/b4/README.txt')).toContain('本组席位')
+  // 登录时写的网址，敲进来或点它都打开文件列表
+  const urls = () => game().tabs.map((t) => curUrl(t))
+  for (const [typed, to] of [['10.4.0.2:4102/files', '10.4.0.2:4102/files'], ['http://10.4.0.2:4102/files/srv/b4。', '10.4.0.2:4102/files/srv/b4']]) {
+    expect(await far(typed)).toBe('')
+    expect(urls()).toContain(to)
+  }
+  expect(await far('./nope/files')).toContain('No such file')
+
+  // 补录时把 FILE 原样敲进去：列出能选的文件，沈念也不再等
+  game().set({ net: 'lab' })
+  game().flag('lab.rejects', 1)
+  game().set({ shots: [boardShot()] })
+  const sh = (await consoleShell())!
+  const run = async (l: string) => plain((await sh.run(l, feed([]).io)).output)
+  expect(await run('b4ctl checkout')).toContain('你的截屏在 /media/clips\n')
+  expect(await run('b4ctl checkout --evidence FILE')).toContain('/media/clips 里有\n' + BOARD_LINE.file)
+  expect(game().flags['lab.rejects']).toBe(2)
+  expect(await run('b4ctl checkout --evidence')).toContain(BOARD_LINE.file)
+  // 只写文件名也找得到；中文输入法打出来的破折号也认
+  expect((await sh.run('b4ctl checkout ——evidence ' + BOARD_LINE.file, feed([]).io)).code).toBe(0)
+  expect(game().flags['lab.checkout']).toBe(true)
 })
 
 test('后台经得起翻，也没有多出捷径', async () => {

@@ -9,7 +9,7 @@ import { Terminal } from '@/ui/Terminal'
 import { Desk, Paper, Seal } from '@/ui/doc'
 import { archive } from './archive'
 import { ConsoleRoom } from './ConsoleRoom'
-import { session } from './host'
+import { FILES, openFiles, session } from './host'
 import { Letter } from './Letter'
 import { markSeen, tagsOf } from './tags'
 import './lab.css'
@@ -62,8 +62,9 @@ function Remote() {
     }
     return session(seen, seen)
   }, [])
-  return <Terminal era="2014" program={program} />
+  return <Terminal era="2014" program={program} links={LINKS} />
 }
+const LINKS = { re: FILES, open: openFiles }
 
 /** 老式目录列表。公文类文件按纸面样式显示。 */
 function Files({ path }: { path: string }) {

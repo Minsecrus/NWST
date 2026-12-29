@@ -8,6 +8,8 @@
 .term-hit { flex: 1; min-width: 0; overflow: hidden; }
 .term .bold { font-weight: 700; }
 .term .under { text-decoration: underline; }
+.term .term-url { text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.term .term-url:hover { color: #fff; }
 .term-ruler { position: absolute; visibility: hidden; white-space: pre; }
 
 /* 全屏程序：不滚动，不折行 */

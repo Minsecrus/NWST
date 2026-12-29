@@ -75,6 +75,8 @@ export interface ShellOpts {
   onScreen?(line: string, text: string): void
   /** 扫了别人的端口或网段 */
   onScan?(target: string): void
+  /** 把网址当命令敲了进来。认得就去打开它，返回 true */
+  visit?(url: string): boolean
   /** nc 接上 10.4.0.2:4102 */
   dial?(io: Io): Promise<unknown>
   /** 游戏内时间 */

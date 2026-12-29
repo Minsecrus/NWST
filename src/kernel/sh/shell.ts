@@ -893,6 +893,7 @@ export class ShellImpl implements Shell {
     }
     let cmd = name
     if (name.includes('/')) {
+      if (this.opts.visit?.(name)) return 0
       const path = this.path(name)
       const base = path.slice(path.lastIndexOf('/') + 1)
       if (BINS.includes(dirname(path)) && this.has(base)) cmd = base

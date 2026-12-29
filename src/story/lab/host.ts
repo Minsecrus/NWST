@@ -2,6 +2,7 @@ import { toDate } from '@/kernel/clock'
 import { BOARD_LINE, JOB, LAB, PLAYER } from '@/kernel/facts'
 import { B4 } from '@/kernel/sh/box'
 import { coreutils } from '@/kernel/sh/coreutils'
+import { columns } from '@/kernel/sh/fmt'
 import { createShell, ShellImpl } from '@/kernel/sh/shell'
 import { makeSlurm } from '@/kernel/sh/slurm'
 import type { Cmd, Shell, VfsTree } from '@/kernel/sh/types'
@@ -32,8 +33,10 @@ function findEvidence(text: string): 'ok' | 'who' | 'early' | 'none' {
   return stamps.some((s) => s > '201411150030') ? 'ok' : 'early'
 }
 
+const CLIPS = '/media/clips'
 const b4ctl = (local: boolean): Cmd => async (c) => {
-  const [a, b, file] = c.args
+  // 中文输入法会把两个减号打成破折号
+  const [a, b, file] = c.args.map((x) => x.replace(/^[-–—－]+(?=[a-z]{2})/, '--'))
   if (a === 'roster') {
     c.out(c.sh.vfs.read('/srv/b4/roster.txt'))
     return 0
@@ -63,7 +66,7 @@ const b4ctl = (local: boolean): Cmd => async (c) => {
     }
     if (b !== '--evidence') {
       c.out(
-        `进场   2014-11-15 00:10:41   检修口   cy_ops\n离场   无记录\n\n补录离场   b4ctl checkout --evidence FILE\n要求       本人账号留下的记录，时间晚于断电（2014-11-15 00:30:00）\n${local ? '你的截屏在 /media/clips\n' : ''}`,
+        `进场   2014-11-15 00:10:41   检修口   cy_ops\n离场   无记录\n\n补录离场   b4ctl checkout --evidence FILE\n要求       本人账号留下的记录，时间晚于断电（2014-11-15 00:30:00）\n${local ? `你的截屏在 ${CLIPS}\n` : ''}`,
       )
       return 0
     }
@@ -71,14 +74,16 @@ const b4ctl = (local: boolean): Cmd => async (c) => {
       c.err('b4ctl: local console required\n')
       return 1
     }
-    if (!file) {
-      c.err('b4ctl: --evidence 后面要跟文件\n')
-      return 2
-    }
-    const path = c.sh.vfs.resolve(c.sh.cwd, file, c.sh.opts.home)
-    if (c.sh.vfs.stat(path)?.type !== 'file') {
-      c.err(`b4ctl: ${file}: 没有这个文件\n`)
-      return 1
+    const isFile = (p: string) => c.sh.vfs.stat(p)?.type === 'file'
+    // 只写了文件名，就到截屏里去找
+    const path = file && [c.sh.vfs.resolve(c.sh.cwd, file, c.sh.opts.home), `${CLIPS}/${file}`].find(isFile)
+    if (!path) {
+      const clips = c.sh.vfs.list(CLIPS)
+      c.err(`b4ctl: ${file ? `${file}: 没有这个文件` : '--evidence 后面要跟文件'}\n`)
+      if (clips.length) c.err(`\n${CLIPS} 里有\n${columns(clips, Number(c.sh.env.COLUMNS) || 80).join('\n')}\n`)
+      // 已经在找凭证了，不用等再驳回一次
+      if (flags()['lab.rejects'] === 1) game().flag('lab.rejects', 2)
+      return file ? 1 : 2
     }
     c.io.print('核对账号与时间……')
     await c.io.sleep(1100)
@@ -109,6 +114,14 @@ type OnRun = (line: string, output: string, prompt: string) => void
 const OLD = ['python3', 'pip', 'pip3', 'nmap', 'systemctl', 'journalctl', 'timedatectl', 'unxz', 'chsh', 'tmux', 'gdb', 'nano']
 const box = () => (flags()['ending'] ? { ...B4, procs: B4.procs.filter((p) => !/r3_watch|enroll_d|b4_exportd/.test(p.cmd)) } : B4)
 
+/** 登录时那句“用浏览器开”里的网址 */
+export const FILES = /((?:https?:\/\/)?10\.4\.0\.2:4102\/files[\w./-]*)/
+export function openFiles(url: string): boolean {
+  if (url.replace(/。$/, '').replace(FILES, '')) return false
+  game().open(url.replace(/^https?:\/\/|。$/g, ''))
+  return true
+}
+
 /** 远程运维终端 */
 export async function opsShell(onRun?: OnRun, onScreen?: OnRun): Promise<Shell | null> {
   const a = await archive()
@@ -124,6 +137,7 @@ export async function opsShell(onRun?: OnRun, onScreen?: OnRun): Promise<Shell |
     without: OLD,
     onRun: onRun && ((l, out) => onRun(l, out, sh.asked)),
     onScreen: onScreen && ((l, text) => onScreen(l, text, sh.asked)),
+    visit: openFiles,
   })
   sh.history.push(...sh.vfs.read('/home/svc_teach_old/.bash_history').trim().split('\n'))
   return sh
