@@ -15,19 +15,26 @@ export const beats: Beat[] = [
       ...say('group', 'mingche', '？早出来了，在三教上课呢'),
       ...say('group', 'qinghe', '那就好～我建这个群就是想，人多一起去说，比较好退掉'),
       ...say('group', 'mingche', '哪步卡住了就在群里直接问，别自己闷头查'),
-      ...(f(s, 'nian') ? [] : say('group', 'mingche', '选课人数写的 4 / 4，还差一个没找到', '茶馆没人回了，你去蓝鲸那门课的讨论区看看有没有人冒泡？')),
+      ...say('group', 'mingche', '选课人数写的 4 / 4，还差一个没找到'),
+      ...(f(s, 'learn.asked')
+        ? say('group', 'mingche', '蓝鲸讨论区里那个沈念应该就是第四个。你回她一句，把群号发过去，884102')
+        : say('group', 'mingche', '茶馆没人回了。蓝鲸那门课底下有个讨论区，你去看看，有人的话把群号发过去，884102')),
     ],
   },
   {
     id: 'nian',
     when: (s) => f(s, 'nian') && f(s, 'joined'),
-    run: () => [
+    run: (s) => [
       sys('group', '沈念加入了群聊'),
       ...say('group', 'shennian', '你们好。'),
       ...say('group', 'qinghe', '人齐啦！那我们周四就一起当没这节课，好不好？'),
       ...say('group', 'mingche', '旷课算缺勤吧，两个学分呢'),
-      ...say('group', 'shennian', '先弄清楚这是什么课。谁查到东西了？'),
-      ...say('group', 'mingche', '行舟你那边呢？截个图发群里，工具栏上那个相机'),
+      ...(f(s, 'shared')
+        ? say('group', 'mingche', '不急着退，行舟查到课名了，在上面那张截图里')
+        : [
+            ...say('group', 'shennian', '先弄清楚这是什么课。谁查到东西了？'),
+            ...say('group', 'mingche', '行舟你那边呢？截个图发群里，工具栏上那个相机'),
+          ]),
     ],
   },
   {
@@ -66,7 +73,9 @@ export const beats: Beat[] = [
       ...say('group', 'mingche', '停了两分钟，扣我两块'),
       ...say('group', 'qinghe', '出来了吗？'),
       ...say('group', 'mingche', '我就没进去，口子上着锁呢'),
-      ...say('group', 'shennian', '底下有东西在用电。学校的能耗是公开的，应该能查到那条支路。'),
+      ...(f(s, 'got.energy')
+        ? say('group', 'shennian', 'GRID-M04，就是你查到的那条支路。底下有机器在跑。')
+        : say('group', 'shennian', '底下有东西在用电。学校的能耗是公开的，应该能查到那条支路。')),
       flag('plate'),
     ],
   },

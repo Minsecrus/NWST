@@ -1,5 +1,5 @@
 import { beforeEach, expect, test } from 'vitest'
-import { BOARD_LINE, LAB } from '@/kernel/facts'
+import { BOARD_LINE, LAB, PLAYER } from '@/kernel/facts'
 import type { Io } from '@/kernel/term'
 import { speed, startRunner } from '@/kernel/runner'
 import { game } from '@/kernel/store'
@@ -33,13 +33,20 @@ beforeEach(() => {
   stop = [startStory(), startRunner()]
 })
 
+/** 像页面那样发帖：先写进帖子列表，再通知剧情 */
+const reply = async (text: string) => {
+  const g = game()
+  g.flag('learn.posts', [...((g.flags['learn.posts'] as object[]) ?? []), { who: PLAYER.name, text, at: g.clock }])
+  emit('learn:reply', text)
+  await settle()
+}
+const board = () => (game().flags['learn.posts'] as { who: string; text: string }[]).at(-1)!
+
 const act1 = async () => {
   await settle()
   emit('teahouse:join')
   await settle()
-  emit('learn:reply', '加群 884102')
-  await new Promise((r) => setTimeout(r, 2700))
-  await settle()
+  await reply('加群 884102')
   expect(game().flags.nian).toBe(true)
   see('receipt', 'course2014')
   sendShot('group', shot('course2014'))
@@ -142,4 +149,83 @@ test('没看过依据就报格号，会被追问而不是放行', { timeout: 300
   await settle()
   expect(game().flags.grid).toBeUndefined()
   expect(last('group')).toContain('截个图')
+})
+
+test('先回沈念的帖再进群，说什么她都会进来', async () => {
+  await settle()
+  await reply('我')
+  expect(board().text).toContain('茶馆')
+  await reply('？')
+  expect(board().text).toContain('搜一下')
+  emit('teahouse:join')
+  await settle()
+  expect(board().text).toContain('群号')
+  expect(all('group')).toContain('884102')
+  await reply('问了')
+  expect(game().flags.nian).toBe(true)
+})
+
+test('进群后头一次回帖没带群号，最多再说一句就够', async () => {
+  await settle()
+  emit('teahouse:join')
+  await settle()
+  await reply('我也是')
+  expect(board().text).toContain('发我群号')
+  await reply('？')
+  expect(game().flags.nian).toBe(true)
+})
+
+test('旧存档停在没人回的那一步，重新打开就能接上', async () => {
+  await settle()
+  emit('teahouse:join')
+  await settle()
+  const g = game()
+  g.set({ flags: { ...g.flags, 'learn.asked': true, 'learn.posts': [{ who: '沈念', text: '你也有？', at: 588 }, { who: PLAYER.name, text: '？', at: 602 }] } })
+  stop[0]()
+  stop[0] = startStory()
+  await settle()
+  expect(board().text).toContain('群号')
+  await reply('？')
+  expect(game().flags.nian).toBe(true)
+})
+
+test('人没齐就把课名和工单发出来，不用再发一遍', { timeout: 30000 }, async () => {
+  await settle()
+  emit('teahouse:join')
+  await settle()
+  see('receipt', 'course2014')
+  sendShot('group', shot('receipt'))
+  await settle()
+  sendShot('group', shot('course2014'))
+  await settle()
+  expect(game().chats.group.some((m) => m.from === 'shennian')).toBe(false)
+  await reply('884102')
+  await settle()
+  expect(all('group')).toContain('2014 年的课')
+  expect(all('group')).not.toContain('截个图发群里')
+})
+
+test('先发能耗图，后定位，也接得住', { timeout: 30000 }, async () => {
+  await act1()
+  sendShot('group', shot('energy'))
+  await settle()
+  expect(game().flags['got.energy']).toBe(true)
+  see('circles')
+  sendText('group', 'M04')
+  await settle()
+  expect(all('group')).toContain('就是你查到的那条支路')
+  expect(game().flags.lab0).toBe(true)
+})
+
+test('在群里说两句都没人接，就会有人给提示；闲聊不推迟卡关计时', async () => {
+  await act1()
+  const since = game().progressAt
+  sendText('group', '嗯')
+  await settle()
+  const n = game().chats.group.length
+  sendText('group', '唉')
+  await settle()
+  expect(game().chats.group.length).toBe(n + 2)
+  expect(last('group')).toContain('10.4.1')
+  expect(game().progressAt).toBe(since)
 })

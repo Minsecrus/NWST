@@ -88,6 +88,9 @@ export const pageShots = new Map<string, PageShot>()
 
 export const curUrl = (t: Tab) => t.hist[t.pos]
 
+/** 这些标记只记闲聊和求助，不算剧情进展，不能把卡关计时清零 */
+const CHATTER = /^(ask:|idle|mute:|q\.|grp\.|learn\.|tea\.|llm\.)/
+
 export const useGame = create<Save & Actions>()(
   persist(
     (set, get) => ({
@@ -138,7 +141,8 @@ export const useGame = create<Save & Actions>()(
         if (!get().clues[id]) set((s) => ({ clues: { ...s.clues, [id]: true }, progressAt: Date.now() }))
       },
       flag: (k, v) => {
-        if (get().flags[k] !== v) set((s) => ({ flags: { ...s.flags, [k]: v }, progressAt: Date.now() }))
+        if (get().flags[k] === v) return
+        set((s) => ({ flags: { ...s.flags, [k]: v }, ...(CHATTER.test(k) ? {} : { progressAt: Date.now() }) }))
       },
       takeShot() {
         const s = get()

@@ -1,5 +1,6 @@
 import { T } from '@/kernel/clock'
-import { BOARD_LINE, GROUP_NO, LAB, LAB_SHEETS, MINGCHE, SHENNIAN } from '@/kernel/facts'
+import { BOARD_LINE, GROUP_NO, LAB, LAB_SHEETS, MINGCHE, PLAYER, SHENNIAN } from '@/kernel/facts'
+import { speed } from '@/kernel/runner'
 import { game, uid, useGame, type Save } from '@/kernel/store'
 import type { ChatId, Msg, QueueItem, Shot } from '@/kernel/types'
 import { beats } from './beats'
@@ -108,25 +109,39 @@ on('teahouse:join', () => {
   s.flag('joined', true)
   s.push('group', { from: 'sys', text: `你加入了群聊（群号 ${GROUP_NO}）` })
   s.openChat('group')
-})
-on('learn:reply', (text) => {
-  const s = game()
-  if (s.flags.nian) return
-  const posts = (extra: string) => [...((game().flags['learn.posts'] as object[]) ?? []), { who: SHENNIAN.name, text: extra, at: game().clock }]
-  const told = /群|\d{6}|校聊|加/.test(String(text)) && s.flags.joined
-  setTimeout(() => {
-    if (told) {
-      game().flag('learn.posts', posts('加了。'))
-      game().flag('nian', true)
-    } else if (!game().flags['learn.asked']) {
-      game().flag('learn.posts', posts(s.flags.joined ? '有群吗？发我群号。' : '你也有？除了我们还有谁？茶馆那边问过了吗。'))
-      game().flag('learn.asked', true)
-    }
-  }, 2600)
+  // 先在蓝鲸跟沈念搭过话的，她会回头来要群号
+  if (s.flags['learn.asked']) onBoard('问到了吗？有群的话，群号发我。', 'learn.wanted')
 })
 
+interface Post {
+  who: string
+  text: string
+  at: number
+}
+const onBoard = (text: string, mark: string) => {
+  const s = game()
+  const posts = (s.flags['learn.posts'] as Post[] | undefined) ?? []
+  s.flag('learn.posts', [...posts, { who: SHENNIAN.name, text, at: s.clock }])
+  s.flag(mark, true)
+}
+
+/** 沈念在讨论区接话。先回帖还是先进群都行；进群之后最多两句话，她一定会进来 */
+function answerBoard(text: string) {
+  setTimeout(() => {
+    const { flags } = game()
+    if (flags.nian) return
+    if (!flags.joined) {
+      if (!flags['learn.asked']) onBoard('你也有？除了我们还有谁？茶馆那边问过了吗。', 'learn.asked')
+      else if (!flags['learn.sent']) onBoard('茶馆有人发帖问这个课号，你去搜一下。', 'learn.sent')
+    } else if (/群|校聊|加|\d{6}/.test(text)) onBoard('加了。', 'nian')
+    else if (flags['learn.wanted']) onBoard('我在茶馆那个帖子里看到群了。加了。', 'nian')
+    else onBoard('有群吗？发我群号。', 'learn.wanted')
+  }, 2600 * speed.factor)
+}
+on('learn:reply', (text) => answerBoard(String(text)))
+
 /** 停太久时，队友会自己来说一句。现实时间计。 */
-const IDLE = [10, 20, 32].map((m) => m * 60000)
+const IDLE = [5, 10, 18].map((m) => m * 60000)
 
 export function startStory() {
   let busy = false
@@ -148,6 +163,11 @@ export function startStory() {
       busy = false
     }
   }
+  // 上次发完帖就关了页面，这次接着回
+  const talk = (game().flags['learn.posts'] as Post[] | undefined)?.at(-1)
+  if (talk?.who === PLAYER.name) answerBoard(talk.text)
+  // 卡关计时从这次打开算起，不把没玩的时间算进去
+  game().set({ progressAt: Date.now() })
   check()
   const un = useGame.subscribe(check)
   const timer = setInterval(() => {

@@ -36,15 +36,15 @@ export const replies: Reply[] = [
   // ————— 周一：把课名带回群里
   {
     chat: 'group',
-    when: (s) => !f(s, 'shared') && f(s, 'nian'),
+    when: (s) => !f(s, 'shared') && f(s, 'joined'),
     match: (m, s) => tagged(m, 'course2014') || (has(s, 'course2014') && says(m, /控制论|林知远|反馈实验/)),
-    run: () => [flag('shared')],
+    run: (_m, s) => [flag('shared'), ...(f(s, 'nian') ? [] : say('group', 'mingche', '原来它有名字啊', '等第四个人进来一起看，你先去蓝鲸讨论区把群号发给人家，884102'))],
   },
   {
     chat: 'group',
     when: (s) => !f(s, 'shared') && !f(s, 'got.receipt'),
     match: (m, s) => tagged(m, 'receipt') || (has(s, 'receipt') && says(m, /011400|D04/i)),
-    run: () => [flag('got.receipt'), ...say('group', 'mingche', '011400？这是六位的，我们课号不长这样'), ...say('group', 'shennian', '2018 年以前的旧课号。评课驿站应该还留着老课。')],
+    run: (_m, s) => [flag('got.receipt'), ...say('group', 'mingche', '011400？这是六位的，我们课号不长这样'), ...(f(s, 'nian') ? say('group', 'shennian', '2018 年以前的旧课号。评课驿站应该还留着老课。') : say('group', 'mingche', '评课驿站能搜老课，你拿这个号去搜搜'))],
   },
   // ————— 周二：线 A
   {
@@ -93,7 +93,7 @@ export const replies: Reply[] = [
   },
   {
     chat: 'group',
-    when: (s) => f(s, 'plate') && !f(s, 'got.energy'),
+    when: (s) => f(s, 'shared') && !f(s, 'got.energy'),
     match: (m) => tagged(m, 'energy'),
     run: () => [
       flag('got.energy'),
@@ -158,8 +158,14 @@ export const replies: Reply[] = [
   {
     chat: 'group',
     when: (s) => f(s, 'lab0') && !f(s, 'seedTold'),
-    match: (m) => says(m, /7c8e|7c3e/i),
+    match: (m) => says(m, /7\s*c\s*[83]\s*e/i),
     run: () => [flag('seedTold')],
+  },
+  {
+    chat: 'group',
+    when: (s) => f(s, 'lab0') && !f(s, 'seedTold') && !f(s, 'mute:seed'),
+    match: (m) => !!m.text && !says(m, HELP),
+    run: () => [flag('mute:seed'), ...say('group', 'shennian', '看实验 0 那一页最下面，会话种子的末四位。直接截图也行。')],
   },
   {
     chat: 'group',
@@ -231,6 +237,12 @@ export const replies: Reply[] = [
               : say(c, c, '一个 Python 脚本，接着学校的大模型。', '是不是 AI 我不意外。')
       return [flag('who'), ...body, ...closing(s, 'who', c, c)]
     },
+  },
+  {
+    chat: P,
+    when: (s) => f(s, 'ops') && !f(s, 'truth'),
+    match: (m) => !says(m, HELP) && says(m, /ai|机器|引导|guide|节点|程序|脚本|陈屿|出三|在场|促成|到课|每天|记录/i),
+    run: () => say('shennian', 'shennian', '你在哪看到的？那一页截给我。'),
   },
   {
     chat: 'group',
@@ -346,21 +358,25 @@ export function idle(chat: ChatId, m: Msg, s: Save): QueueItem[] {
   if (chat === 'square') return []
   const h = hint(s)
   const helper = ['group', 'three', 'mingche', 'shennian', 'office'].includes(chat)
-  if (helper && says(m, HELP) && h.lines.length && (chat !== 'office' || h.chat === 'office')) {
+  // 连着两句没人接，就当是卡住了
+  const mk = 'mute:' + chat
+  const muted = !!m.text && num(s, mk) > 0 && !s.queue.length
+  if (helper && (says(m, HELP) || muted) && h.lines.length && (chat !== 'office' || h.chat === 'office')) {
     const k = 'ask:' + h.id
     const n = num(s, k)
     const who = chat === 'mingche' || chat === 'shennian' ? chat : h.from
-    return [flag(k, Math.min(n + 1, h.lines.length - 1)), ...say(chat, who, h.lines[Math.min(n, h.lines.length - 1)])]
+    return [flag(mk, 0), flag(k, Math.min(n + 1, h.lines.length - 1)), ...say(chat, who, h.lines[Math.min(n, h.lines.length - 1)])]
   }
   if (chat === 'group' && m.shot) {
     const n = num(s, 'grp.shot')
     const pool = ['这张看不出啥', '跟 4102 有关系吗', '先放着']
     return n < pool.length ? [flag('grp.shot', n + 1), ...say('group', 'mingche', pool[n])] : []
   }
+  const mute = m.text ? [flag(mk, num(s, mk) + 1)] : []
   const pool = ROT[chat]
-  if (!pool?.length) return []
+  if (!pool?.length) return mute
   const n = num(s, 'idle.' + chat)
-  return n < pool.length ? [flag('idle.' + chat, n + 1), ...say(chat, chat, pool[n])] : []
+  return n < pool.length ? [flag('idle.' + chat, n + 1), ...say(chat, chat, pool[n])] : mute
 }
 void pause
 void pic
