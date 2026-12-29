@@ -78,7 +78,7 @@ const b4ctl = (local: boolean): Cmd => async (c) => {
     // 只写了文件名，就到截屏里去找
     const path = file && [c.sh.vfs.resolve(c.sh.cwd, file, c.sh.opts.home), `${CLIPS}/${file}`].find(isFile)
     if (!path) {
-      const clips = c.sh.vfs.list(CLIPS)
+      const clips = c.sh.vfs.stat(CLIPS) ? c.sh.vfs.list(CLIPS) : []
       c.err(`b4ctl: ${file ? `${file}: 没有这个文件` : '--evidence 后面要跟文件'}\n`)
       if (clips.length) c.err(`\n${CLIPS} 里有\n${columns(clips, Number(c.sh.env.COLUMNS) || 80).join('\n')}\n`)
       // 已经在找凭证了，不用等再驳回一次

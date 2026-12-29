@@ -129,8 +129,13 @@ test('没用过终端的人也能往下走', async () => {
   }
   expect(await far('./nope/files')).toContain('No such file')
 
+  // 一张截屏都没留的，也要等得到沈念
+  game().set({ net: 'lab', shots: [] })
+  game().flag('lab.rejects', 1)
+  expect(plain((await (await consoleShell())!.run('b4ctl checkout --evidence FILE', feed([]).io)).output)).toBe('b4ctl: FILE: 没有这个文件\n')
+  expect(game().flags['lab.rejects']).toBe(2)
+
   // 补录时把 FILE 原样敲进去：列出能选的文件，沈念也不再等
-  game().set({ net: 'lab' })
   game().flag('lab.rejects', 1)
   game().set({ shots: [boardShot()] })
   const sh = (await consoleShell())!
