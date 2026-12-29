@@ -47,7 +47,7 @@
 ### 4. 工程标准与信息规范（对应解谜工具箱与彩蛋）
 - **[6]** 《中国图书馆分类法（第五版）》类目简表（`O` 数理科学与化学、`O231` 控制论、`TP3` 计算技术、计算机技术）。
 - **[7]** NIST FIPS PUB 180-4, *Secure Hash Standard (SHS)*（SHA-256 哈希完整性校验原理）。
-- **[8]** IETF RFC 2324 (*Hyper Text Coffee Pot Control Protocol*, `HTTP 418 I'm a teapot`) & RFC 9110 (*HTTP Semantics*, 含 `HTTP 451`).
+- **[8]** IETF RFC 2324 (*Hyper Text Coffee Pot Control Protocol*, `HTTP 418 I'm a teapot`；RFC 9110 *HTTP Semantics* §15.5.19 将 418 保留为 *Unused*) & RFC 7725 (*An HTTP Status Code to Report Legal Obstacles*, `HTTP 451 Unavailable For Legal Reasons`).
 - **[9]** 三模冗余表决（Triple Modular Redundancy, TMR）与拜占庭将军问题（Lamport, Shostak, Pease, *The Byzantine Generals Problem*, 1982，$N \ge 3f+1$ 容错下界：对应本作第 2 幕《实验 0》中 4 节点含 1 个干扰节点恰处下界，无认证单轮简单多数因 `2:2` 死锁失效；引入带学号水印的网页原图构成签名凭证模型剔除无凭证节点后，即可对 3 份真实观测执行 TMR 2/3 多数表决）。
 
 ---
