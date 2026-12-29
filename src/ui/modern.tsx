@@ -10,7 +10,7 @@ export interface NavItem {
 }
 
 /** 2026 年学生平台的统一骨架。geek 用于社团技术站。 */
-export function Modern({ name, accent, nav = [], tools, geek, narrow, children }: {
+export function Modern({ name, accent, nav = [], tools, geek, narrow, bare, hero, children }: {
   name: string
   accent?: string
   nav?: NavItem[]
@@ -18,6 +18,10 @@ export function Modern({ name, accent, nav = [], tools, geek, narrow, children }
   tools?: ReactNode
   geek?: boolean
   narrow?: boolean
+  /** 内容自己排版，不要白色纸面 */
+  bare?: boolean
+  /** 接在色带下面的一块，与顶栏同色 */
+  hero?: ReactNode
   children: ReactNode
 }) {
   const { path } = useSite()
@@ -36,7 +40,8 @@ export function Modern({ name, accent, nav = [], tools, geek, narrow, children }
           {tools}
         </div>
       </header>
-      <main className={narrow ? 'm-main narrow' : 'm-main'}>{children}</main>
+      {hero && <div className="m-hero"><div>{hero}</div></div>}
+      <main className={['m-main', narrow && 'narrow', bare && 'bare'].filter(Boolean).join(' ')}>{children}</main>
     </div>
   )
 }

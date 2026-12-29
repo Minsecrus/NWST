@@ -1,6 +1,6 @@
-.m table.mirrors { max-width: 620px; font-family: var(--mono); font-size: 14px; }
-.m .mirrors th, .m .mirrors td { padding: 5px 14px 5px 0; border: 0; }
-.m .mirrors td:last-child { color: var(--ink-2); }
+.m table.mirrors { font-family: var(--mono); font-size: 15px; }
+.m .mirrors th, .m .mirrors td { padding: 7px 0;  }
+.m .mirrors td:last-child, .m .mirrors th:last-child { color: var(--ink-2); text-align: right; }
 .m a.mirrors-dim { color: #98a39e; }
 .mirrors-dir { font: 14px/1.9 var(--mono); margin-top: 26px; }
 .mirrors-nginx { min-height: 100%; background: #fff; padding: 8px; font-family: 'Times New Roman', serif; color: #000; text-align: center; }

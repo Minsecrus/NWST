@@ -58,8 +58,7 @@ export default function Site() {
   const { path, query } = useSite()
   return (
     <div className="jw">
-      <Legacy name="综合教务系统" user={PLAYER.name} nav={NAV}>
-        <Search />
+      <Legacy name="综合教务系统" user={PLAYER.name} nav={NAV} tools={<Search />}>
         {route(path, query)}
       </Legacy>
     </div>

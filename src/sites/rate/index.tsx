@@ -39,7 +39,7 @@ export default function Site() {
   const id = /^\/course\/([^/]+)$/.exec(path)?.[1]
   const c = id && COURSES.find((x) => x.code === id)
   return (
-    <Modern name="评课驿站" accent="#97431f" tools={home ? undefined : <Search />}>
+    <Modern name="评课驿站" accent="#97431f" tools={home ? undefined : <Search />} hero={home && <Search />} bare={home}>
       {home ? <Home /> : path === '/' ? <Results q={q} /> : c ? <CoursePage key={c.code} c={c} /> : <Missing />}
     </Modern>
   )
@@ -52,25 +52,21 @@ function Missing() {
 
 const RECENT = COURSES.flatMap((c) => c.reviews.map((r) => ({ c, r })))
   .sort((a, b) => (a.r.at < b.r.at ? 1 : -1))
-  .slice(0, 12)
+  .slice(0, 16)
 
 function Home() {
   useTitle('评课驿站')
   usePageShot({ title: '评课驿站', lines: RECENT.slice(0, 3).map(({ c, r }) => `${c.name}：${r.text}`) })
   return (
-    <div className="rate-home">
-      <Search />
-      <h2>最近的点评</h2>
-      <ul className="rows rate-list">
-        {RECENT.map(({ c, r }) => (
-          <li key={c.code + r.who}>
-            <A href={`/course/${c.code}`}>{c.name}</A>
-            <p>{r.text}</p>
-            <By r={r} />
-          </li>
-        ))}
-      </ul>
-    </div>
+    <ul className="rate-wall">
+      {RECENT.map(({ c, r }) => (
+        <li key={c.code + r.who}>
+          <A href={`/course/${c.code}`}>{c.name}</A>
+          <p>{r.text}</p>
+          <By r={r} />
+        </li>
+      ))}
+    </ul>
   )
 }
 

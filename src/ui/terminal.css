@@ -6,10 +6,10 @@
 .term .bold { font-weight: 700; }
 .term .inv { background: currentColor; }
 
-.term-2014 { background: #0a0c0c; color: #b9c2bd; font: 14px/1.5 Consolas, 'Courier New', NSimSun, SimSun, monospace; }
+.term-2014 { background: #0a0c0c; color: #b9c2bd; font: 15px/1.55 Consolas, 'Courier New', NSimSun, SimSun, monospace; }
 .term-2014 .fg-r { color: #d5776a; } .term-2014 .fg-g { color: #8fb58c; } .term-2014 .fg-y { color: #cbb26a; }
 .term-2014 .fg-b { color: #7f9fc4; } .term-2014 .fg-m { color: #b08bb0; } .term-2014 .fg-c { color: #7fb3b0; } .term-2014 .fg-k { color: #6d7672; } .term-2014 .fg-w { color: #e6ebe8; }
 
-.term-2026 { background: #17201c; color: #dbe5df; font: 14px/1.65 var(--mono); }
+.term-2026 { background: #17201c; color: #dbe5df; font: 15px/1.7 var(--mono); }
 .term-2026 .fg-r { color: #ef8f7f; } .term-2026 .fg-g { color: #8fd0a0; } .term-2026 .fg-y { color: #e3c878; }
 .term-2026 .fg-b { color: #8fb7ea; } .term-2026 .fg-m { color: #cfa1d6; } .term-2026 .fg-c { color: #84cdc8; } .term-2026 .fg-k { color: #7f908a; } .term-2026 .fg-w { color: #fff; }

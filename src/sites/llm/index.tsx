@@ -128,7 +128,7 @@ export default function Site() {
     <button className="btn plain" disabled={live !== null} onClick={() => save([])}>新对话</button>
   )
   return (
-    <Modern name="南梧大模型" accent="#8a4a2b" narrow tools={path === '/' && tools}>
+    <Modern name="南梧大模型" accent="#5b3f86" narrow bare={path === '/'} tools={path === '/' && tools}>
       {path !== '/' ? (
         <p>没有这个页面。</p>
       ) : (
@@ -147,7 +147,9 @@ export default function Site() {
           })}
           <form onSubmit={ask}>
             <textarea ref={box} rows={1} value={draft} onChange={(e) => setDraft(e.target.value)} onKeyDown={key} autoFocus aria-label="输入问题" />
-            <button className="btn" disabled={!draft.trim() || live !== null}>发送</button>
+            <button className="btn" aria-label="发送" disabled={!draft.trim() || live !== null}>
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden><path d="M12 19V5M6 11l6-6 6 6" /></svg>
+            </button>
           </form>
           <div ref={end} />
         </div>

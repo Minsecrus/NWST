@@ -30,7 +30,7 @@ function Home() {
   useTitle('NWLUG 镜像站')
   usePageShot({ title: 'NWLUG 镜像站', lines: [...MIRRORS.slice(0, 8), ...MIRRORS.slice(-3)].map((m) => `${(m.name + '/').padEnd(20)}${synced(clock, m)}`).concat(LOCKED + '/') })
   return (
-    <Modern geek name="NWLUG 镜像站">
+    <Modern geek narrow name="NWLUG 镜像站">
       <table className="mirrors">
         <thead>
           <tr><th>目录</th><th>上次同步</th></tr>

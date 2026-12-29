@@ -25,11 +25,13 @@
 
 | 年代 | 骨架 | 用于 |
 | :--- | :--- | :--- |
-| 2026 学生平台 | `<Modern>`（`ui/modern.tsx`，`styles/modern.css`），只换 `accent` | teahouse rate learn hpc llm |
+| 2026 学生平台 | `<Modern>`（`ui/modern.tsx`，`styles/modern.css`）：一条色带、一张白纸，只换 `accent`；`hero` 接在色带下面，`bare` 去掉白纸 | teahouse rate learn hpc llm |
 | 2026 社团技术站 | `<Modern geek>`，accent 用缺省绿 | lug git tools mirrors freeshell |
-| 2010–2018 行政系统 | `<Legacy>`（`ui/legacy.tsx`，`styles/legacy.css`），12px 宋体、细线表格 | jw nic campus lib www |
+| 2010–2018 行政系统 | `<Legacy>`（`ui/legacy.tsx`，`styles/legacy.css`）：校徽页头、居中版心、14px 宋体、细线表格 | jw nic campus lib www |
 | 2014 地下终端 | `<Terminal era="2014">` | 10.4.0.2、4102 |
 | 纸面公文与旧书 | `<Desk><Paper>`（`ui/doc.tsx`） | 封存令、清场报告 |
+
+每个站在 `ui/logo.tsx` 里有一个自己的图标，用在书签栏和标签页上，18px 下要认得出。
 
 骨架不够用时在自己站点里写 `<站名>.css`，选择器加站点前缀。不要改 `styles/` 和 `ui/`。
 

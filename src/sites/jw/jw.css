@@ -1,21 +1,22 @@
-.jw { position: relative; height: 100%; }
-/* 课号查询框嵌在导航条右端 */
-.jw-find { position: absolute; top: 55px; right: 10px; display: flex; gap: 4px; align-items: center; }
+.jw { height: 100%; }
+.jw-find { display: flex; gap: 6px; align-items: center; }
 .jw-find input[type='text'] { width: 96px; }
 .jw-grid { width: 100%; }
-.l .jw-grid th, .l .jw-grid td { padding: 3px 1px; text-align: center; }
+.l .jw-grid th, .l .jw-grid td { padding: 5px 4px; text-align: center; }
 .l .jw-grid td { vertical-align: middle; line-height: 1.6; overflow-wrap: anywhere; }
 .l .jw-grid thead th { width: 14.5%; }
 .l .jw-grid thead th.sat { width: 5%; }
-.l .jw-grid thead th.no { width: 28px; }
-.l .jw-grid thead th.time { width: 44px; }
-.jw-grid tbody tr { height: 27px; }
+.l .jw-grid thead th.no { width: 38px; }
+.l .jw-grid thead th.time { width: 62px; }
+.jw-grid tbody tr { height: 37px; }
+.l .jw-grid td, .l .jw-grid tr:hover > td { background: #fff; }
+.l .jw-grid td:has(a), .l .jw-grid tr:hover > td:has(a) { background: #e8f1fb; }
 .jw-grid tbody th { vertical-align: middle; }
 .jw-grid div { font-family: Tahoma, var(--admin); }
-.l .jw-grid td.ghost { background: #eee; color: #666; }
+.l .jw-grid td.ghost, .l .jw-grid tr:hover > td.ghost { background: #d9dcdf; color: #4c5257; }
 .l .jw-grid td.going { animation: jw-going 1.4s steps(1) forwards; }
 @keyframes jw-going { 0%, 24%, 44%, 72% { opacity: 1; } 12%, 34%, 58%, 86%, 100% { opacity: 0; } }
-.jw-info th { width: 72px; }
+.jw-info th { width: 92px; }
 .jw-info td { min-width: 120px; }
 .jw-info ol { margin: 0; padding-left: 20px; list-style: decimal; }
 .jw-act { margin-top: 12px; display: flex; gap: 10px; align-items: baseline; }
@@ -24,4 +25,4 @@
 .jw-side { display: flex; flex-wrap: wrap; gap: 0 28px; align-items: flex-start; }
 .jw-filter { display: flex; gap: 6px; align-items: center; margin: 0 0 8px; }
 .l .jw-log { word-break: normal; overflow-wrap: anywhere; }
-.jw-find + h2 { margin-top: 0; }
+

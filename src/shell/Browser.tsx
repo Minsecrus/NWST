@@ -2,7 +2,9 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { clockText } from '@/kernel/clock'
 import { LAB } from '@/kernel/facts'
 import { curUrl, game, useGame } from '@/kernel/store'
+import { parseUrl } from '@/kernel/url'
 import { BOOKMARKS } from '@/sites/registry'
+import { Logo } from '@/ui/logo'
 import { onCacheCleared } from '@/story/story'
 import * as Icon from '@/ui/icons'
 import { Drawer } from './Drawer'
@@ -19,6 +21,7 @@ function Tabs() {
       <div className="tabs-strip" role="tablist">
         {tabs.map((t) => (
           <div key={t.id} className="tab" role="tab" aria-selected={t.id === active} onMouseDown={(e) => (e.button === 1 ? game().closeTab(t.id) : game().activate(t.id))}>
+            <Logo host={parseUrl(curUrl(t)).host} />
             <span>{t.title || curUrl(t) || '新标签页'}</span>
             <button aria-label="关闭标签页" onMouseDown={(e) => e.stopPropagation()} onClick={() => game().closeTab(t.id)}>
               <Icon.Close />
@@ -149,6 +152,7 @@ export function Browser() {
       <div className="bookmarks">
         {BOOKMARKS.map(([name, url]) => (
           <button key={url} onClick={() => game().go(url)} onAuxClick={(e) => e.button === 1 && game().open(url)}>
+            <Logo host={parseUrl(url).host} />
             {name}
           </button>
         ))}

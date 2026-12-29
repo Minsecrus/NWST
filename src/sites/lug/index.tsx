@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { BOARD_LINE } from '@/kernel/facts'
 import { A, usePageShot, useSeen, useSite, useTitle } from '@/kernel/site'
+import { Emblem } from '@/ui/emblem'
 import { Modern, type NavItem } from '@/ui/modern'
 import { LINUX101 } from './data/linux101'
 import { LOG, SURVEY_AT, SURVEY_LINES, slugOf, type Log } from './data/log'
@@ -22,7 +23,7 @@ const NAV: NavItem[] = [
 export default function Lug() {
   const { path } = useSite()
   return (
-    <Modern geek name="NWLUG" nav={NAV}>
+    <Modern geek name="NWLUG" nav={NAV} hero={path === '/' && <Front />}>
       <div className="lug">{page(path)}</div>
     </Modern>
   )
@@ -59,23 +60,36 @@ function Home() {
   useTitle('开物开源协会 NWLUG')
   usePageShot({ title: '开物开源协会', lines: NEWS.map((n) => `${n.date}  ${n.title}`) })
   return (
-    <div className="lug-home">
-      <ul className="lug-news">
-        {NEWS.map((n) => (
-          <li key={n.slug}>
-            <time>{n.date}</time>
-            <A href={'/news/' + n.slug}>{n.title}</A>
-          </li>
-        ))}
-      </ul>
-      <aside>
+    <ul className="lug-news">
+      {NEWS.map((n) => (
+        <li key={n.slug}>
+          <time>{n.date}</time>
+          <A href={'/news/' + n.slug}>{n.title}</A>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+const SERVICES: [string, string][] = [
+  ['CourseGit', 'git.lug.nwst.edu.cn'],
+  ['Freeshell', 'shell.lug.nwst.edu.cn'],
+  ['工具箱', 'tools.lug.nwst.edu.cn'],
+  ['镜像站', 'mirrors.lug.nwst.edu.cn'],
+]
+
+function Front() {
+  return (
+    <div className="lug-front">
+      <div>
+        <strong>开物开源协会</strong>
         <ul>
-          <li><A href="git.lug.nwst.edu.cn">CourseGit</A></li>
-          <li><A href="shell.lug.nwst.edu.cn">Freeshell</A></li>
-          <li><A href="tools.lug.nwst.edu.cn">工具箱</A></li>
-          <li><A href="mirrors.lug.nwst.edu.cn">镜像站</A></li>
+          {SERVICES.map(([n, u]) => (
+            <li key={u}><A href={u}>{n}</A></li>
+          ))}
         </ul>
-      </aside>
+      </div>
+      <Emblem size={250} ring={false} />
     </div>
   )
 }

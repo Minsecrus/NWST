@@ -22,6 +22,7 @@ const useNow = () => stampOf(useGame((s) => s.clock))
 const shortDate = (at: string) => `${+at.slice(5, 7)} 月 ${+at.slice(8, 10)} 日`
 
 export default function Site() {
+  const { path } = useSite()
   return (
     <Modern
       name="蓝鲸教学网"
@@ -32,6 +33,7 @@ export default function Site() {
         { href: '/directory', label: '通讯录', match: (p) => p.startsWith('/directory') },
       ]}
       tools={<span className="learn-me">{PLAYER.name} {PLAYER.id}</span>}
+      bare={path === '/'}
     >
       <Route />
     </Modern>
@@ -87,27 +89,39 @@ function Home() {
     lines: [...COURSES.map((c) => `${c.name} ${c.id}`), ...(ending === 'HALT' ? [] : [COURSE.code])],
   })
   return (
-    <>
-      <h1>课程</h1>
-      <ul className="rows learn-courses">
-        {COURSES.map((c) => {
-          const k = c.weeks.findIndex((w) => w.hw.due > now)
-          return (
-            <li key={c.id}>
-              <div><A href={`/course/${c.id}`}>{c.name}</A><span>{c.teacher}</span></div>
-              {k >= 0 && <span>作业 {k + 1}，{c.weeks[k].hw.dueText}</span>}
-            </li>
-          )
-        })}
-        {ending !== 'HALT' && (
-          <li>
-            <div><A href={`/course/${COURSE.code}`}>{ending === 'PASS' ? COURSE.name : COURSE.code}</A></div>
-            {lab0 && !ending && <span>实验 0，9 月 24 日 19:30</span>}
+    <ul className="learn-covers">
+      {COURSES.map((c) => {
+        const k = c.weeks.findIndex((w) => w.hw.due > now)
+        const [bg, art] = COVER[c.id.slice(0, 7)] ?? COVER.PHYS100
+        return (
+          <li key={c.id}>
+            <A href={`/course/${c.id}`} style={{ background: bg }}>
+              <i aria-hidden>{art}</i>
+              <b>{c.name}</b>
+              <span>{c.teacher}</span>
+              {k >= 0 && <em>作业 {k + 1}，{c.weeks[k].hw.dueText}</em>}
+            </A>
           </li>
-        )}
-      </ul>
-    </>
+        )
+      })}
+      {ending !== 'HALT' && (
+        <li>
+          <A href={`/course/${COURSE.code}`} className="learn-ghost">
+            <b>{ending === 'PASS' ? COURSE.name : COURSE.code}</b>
+            {lab0 && !ending && <em>实验 0，9 月 24 日 19:30</em>}
+          </A>
+        </li>
+      )}
+    </ul>
   )
+}
+
+/** 课程封面：底色与图案 */
+const COVER: Record<string, [string, string]> = {
+  MATH100: ['#214a7d', '∀ε > 0'],
+  PHYS100: ['#8a3b26', 'F = ma'],
+  CS1001A: ['#2c6150', 'for (;;)'],
+  CS1002A: ['#4f3f7d', '0101'],
 }
 
 function CoursePage({ c }: { c: Course }) {

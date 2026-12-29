@@ -1,5 +1,6 @@
-.l .lib-form { display: flex; gap: 6px; margin: 4px 0 14px; }
-.l .lib-form input { width: 340px; min-width: 0; }
+.l .lib-form { display: flex; gap: 8px; margin: 6px 0 20px; }
+.l .lib-form:only-child { justify-content: center; margin: 90px 0; }
+.l .lib-form input { width: 460px; min-width: 0; }
 .l .lib-nw { white-space: nowrap; }
 .l .lib-pages { margin-top: 10px; display: flex; gap: 10px; }
 .l .lib-marc { width: 100%; max-width: 760px; }

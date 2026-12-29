@@ -1,5 +1,13 @@
-.tools-home { font-size: 18px; }
-.tools-home li { padding: 7px 0; }
+.tools-home { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 22px; }
+.m .tools-home a { display: flex; flex-direction: column; justify-content: space-between; height: 236px; padding: 26px 30px 24px; border-radius: 12px; background: #fff; color: var(--ink); transition: transform .16s; }
+.m .tools-home a:hover { text-decoration: none; transform: translateY(-3px); }
+.tools-home b { font-size: 23px; font-weight: 750; }
+.m .tools-home pre { background: none; margin: 0; padding: 0; font: 17px/1.55 var(--mono); color: var(--leaf); overflow: hidden; font-variant-ligatures: none; display: grid; justify-content: start; }
+.m .tools-home pre.big { font-size: 34px; line-height: 1.4; }
+.tools-home del { text-decoration: none; background: #fbe3df; color: #9a3324; padding: 0 8px; }
+.tools-home ins { text-decoration: none; background: #dcf1e3; padding: 0 8px; }
+.tools-home span { color: var(--ink-2); padding: 0 8px; }
+.tools-home svg { height: 116px; color: var(--leaf); align-self: flex-start; }
 .tools-hide { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
 .tools-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px; }
 .tools-two textarea { display: block; height: 210px; font-size: 14px; }
@@ -25,6 +33,7 @@
 
 .tools-time { display: grid; grid-template-columns: 300px 190px; gap: 14px; align-items: center; }
 .m .tools-time input, .m .tools-time output { font-size: 19px; }
+.m .tools-time input, .m .tools-time select { height: 50px; }
 .tools-time output { padding: 0 12px; min-height: 1.75em; white-space: nowrap; }
 .tools-time output span { font-family: var(--sans); font-size: 15px; color: var(--ink-2); margin-left: 6px; }
 

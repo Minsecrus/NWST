@@ -1,9 +1,9 @@
 .tea { container-type: inline-size; height: 100%; }
-.tea .m-main { padding-top: 24px; }
+.tea .m-main { padding-top: 22px; }
 .tea-search input { width: 190px; }
 
 .tea-list th { font-size: 13px; font-weight: 500; white-space: nowrap; }
-.tea-list td:first-child a { font-size: 16px; }
+.tea-list td:first-child a { font-size: 17px; font-weight: 550; }
 .tea-list td.t-who a, .tea-list td.t-num, .tea-list td.t-when { color: var(--ink-2); }
 .tea-list td.t-who, .tea-list td.t-when { white-space: nowrap; font-size: 14px; }
 .tea-list .t-num { text-align: right; padding-right: 28px; font-variant-numeric: tabular-nums; }
@@ -13,16 +13,16 @@
 .tea-pages { display: flex; gap: 18px; padding-top: 22px; }
 .tea-pages a[aria-current] { color: var(--ink); font-weight: 650; }
 
-.tea-people, .tea .rows { max-width: 820px; }
+.tea-people, .tea .rows { max-width: none; }
 .tea-people { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
 .tea-people a + a { margin-left: 16px; }
 .tea-hit { font-size: 16px; font-weight: 600; }
 .m .tea-snip { display: block; margin-top: 4px; color: var(--ink-2); font-size: 14px; }
 .tea mark { background: none; color: var(--accent); font-weight: 650; }
 
-.tea-thread { max-width: 760px; }
+.tea-thread { max-width: 860px; }
 .tea-thread h1 { margin-bottom: 14px; }
-.tea-thread article { padding: 14px 0; border-bottom: 1px solid var(--line); }
+.tea-thread article { padding: 19px 0; border-bottom: 1px solid var(--line); }
 .tea-thread article header { display: flex; align-items: baseline; gap: 12px; font-size: 14px; color: var(--ink-2); }
 .tea-thread article header a { font-weight: 600; }
 .tea-thread article header .t-fl { font-size: 13px; }
