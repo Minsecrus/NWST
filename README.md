@@ -4,6 +4,10 @@
 
 ## 开始玩
 
+在线玩：https://minsecrus.github.io/NWST/ （请用电脑浏览器）
+
+在本地运行：
+
 需要 Node.js 20.19 以上和一台电脑（不支持手机）。
 
 ```powershell
