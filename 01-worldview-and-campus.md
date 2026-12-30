@@ -3,7 +3,7 @@
 ## 一、学校基本设定
 
 - **中文全称**：南梧科学技术大学（简称：**南梧科大 / 南梧**）
-- **英文缩写**：**NWST**（Nanwu University of Science and Technology；缩写沿用 1958 年建校初期 *Nanwu School of Technology* 历史简称，升格大学后未改）
+- **英文缩写**：**NWST**（Nanwu University of Science and Technology；缩写沿用 1954 年建校初期 *Nanwu School of Technology* 历史简称，升格大学后未改）
 - **主域名（模拟地址栏用）**：`nwst.edu.cn`
 - **学生自嘲外号**：“梧壳” / “南梧技校”
 - **核心校园特征**：典型理工科研究型名校气质，重数理基础、重计算机系统观，学生自发技术社区活跃，东西校区跨度大、日常靠自行车/共享单车极限赶课。

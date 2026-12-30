@@ -84,7 +84,7 @@ export default function After() {
             <li key={b}>{b}</li>
           ))}
         </ul>
-        <p>一〇八算力平台的名字，致敬夏培肃先生主持研制的 107 机，我国第一台自主设计的通用电子计算机。</p>
+        <p>一〇八算力平台的名字是 107 加一，致敬夏培肃先生主持研制的 107 机，我国第一台自主设计的通用电子计算机。</p>
         <p>谢谢所有维护镜像站、写避坑指南、整理旧讲义的学生社团志愿者。</p>
         <div className="after-act">
           {localStorage.getItem('nwst-before') && <button className="btn" onClick={back}>回到处置之前</button>}

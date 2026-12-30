@@ -205,9 +205,9 @@ function rules(s: string, low: string, w: World): Reply | null {
   if (/捡到|拾到/.test(s)) return from('lost')
   if (/事务大厅|几号窗口|哪个窗口|\d ?号窗口/.test(s) && !/我.{0,4}约/.test(s)) return from('hall')
   if (/校训/.test(s)) return { text: '勤业 求是 笃行。中区那三条路用的就是这六个字。', refs: ['campus'], topic: 'doc:campus' }
-  if (/校庆/.test(s)) return { text: '10 月 18 日。1958 年的这一天，开学典礼在还没有完工的一教门前举行。', refs: ['campus'], topic: 'doc:campus' }
+  if (/校庆/.test(s)) return { text: '10 月 18 日。1954 年的这一天，开学典礼在还没有完工的一教门前举行。', refs: ['campus'], topic: 'doc:campus' }
   if (/校长(是谁|叫什么|姓什么)/.test(s)) return { text: '郦长青，物理学教授，2022 年起任校长，现在每学期还上四次电磁学的课。想反映事情，写校长信箱。', refs: [], src: ['学校主页', 'www.nwst.edu.cn/about/leaders'] }
-  if (/(改名|更名|以前叫什么|原名|为什么叫nwst|nwst.{0,6}(什么意思|缩写))/.test(low)) return { text: '1958 年建校时叫南梧工学院，Nanwu School of Technology，1980 年更名为南梧科学技术大学，缩写沿用 NWST。', refs: ['campus'], topic: 'doc:campus' }
+  if (/(改名|更名|以前叫什么|原名|为什么叫nwst|nwst.{0,6}(什么意思|缩写))/.test(low)) return { text: '1954 年建校时叫南梧工学院，Nanwu School of Technology，1980 年更名为南梧科学技术大学，缩写沿用 NWST。', refs: ['campus'], topic: 'doc:campus' }
   if (/学校.{0,4}(怎么样|好不好|靠谱|厉害吗|排名)/.test(s)) return from('campus')
   if (/(19|20)\d\d ?年.{0,8}(发生|出了什么|什么事|怎么了)/.test(s)) return { text: '我只查得到现行的文档，那时候的事不在里面。\n\n大事在学校主页的校史年表里。小事去茶馆翻老帖，那年的课在评课驿站和蓝鲸的历史归档里。', refs: [], src: ['学校主页', 'www.nwst.edu.cn/about/history'] }
   if (/(哪里|哪儿|在哪).{0,4}(自习|看书|学习)|自习.{0,4}(去哪|哪里)/.test(s)) return from('seat')
